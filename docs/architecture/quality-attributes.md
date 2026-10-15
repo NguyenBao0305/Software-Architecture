@@ -1,193 +1,79 @@
-# Đặc tính kiến trúc, quyết định và nguyên tắc thiết kế
+# Đặc tính kiến trúc và nguyên tắc thiết kế
 
-**Phụ trách:** TV3. **Rà soát:** TV1, TV2. **Trạng thái:** Draft - kịch bản chất lượng và nguyên tắc áp dụng; chưa có kết quả kiểm thử.
+**Phụ trách: TV3.** Việc cần làm: giải thích hệ thống cần tốt ở những mặt nào, đánh giá bằng cách nào, ghi quyết định và cách áp dụng SOLID.
 
-**Cơ sở:** [requirements](../requirements.md), [use cases](../use-cases.md), [kiểu kiến trúc](style-and-rationale.md). Yêu cầu gốc được giữ nguyên; thước đo bổ sung là đề xuất.
+Cơ sở: [requirements.md](../requirements.md). Đây là tiêu chí và kế hoạch đánh giá; M1 chưa có kết quả kiểm thử để khẳng định đã đạt.
 
-## 1. Cách xác định đặc tính kiến trúc
+## 1. Đặc tính quan trọng của TMC
 
-Đặc tính kiến trúc là những tính chất quan trọng chi phối cấu trúc và đánh đổi của hệ thống. Không chỉ liệt kê "nhanh, bảo mật, dễ mở rộng"; cần mô tả tình huống, phản hồi và cách đo.
-
-Trong TMC, ưu tiên phân tích hiệu năng kiosk, tính đúng/tin cậy của dữ liệu, bảo mật/phân quyền, bảo vệ dữ liệu cá nhân và tích hợp HR đúng hạn. Khả năng thay đổi, kiểm thử, triển khai/vận hành là đặc tính nhóm có thể đề xuất để đáp ứng SOLID và yêu cầu tăng dần.
-
-Kịch bản chất lượng dùng sáu phần: nguồn kích thích, kích thích, môi trường, đối tượng chịu tác động, phản hồi và thước đo. Cơ sở phương pháp: [SEI - Quality Attribute Scenarios](https://resources.sei.cmu.edu/asset_files/TechnicalReport/2022_005_001_875746.pdf). Đây là phân tích thiết kế; không tuyên bố đã thực hiện QAW/ATAM đầy đủ.
-
-## 2. Kịch bản chất lượng
-
-### QA-01: Hiệu năng kiosk
-
-**Nguồn:** NFR-01. **Tính chất:** Performance. **Liên quan:** UC-05, V-02/V-03/V-04.
-
-| Phần | Nội dung |
+| Mặt cần quan tâm | Vì sao quan trọng? |
 | --- | --- |
-| Nguồn kích thích | Nhân viên qua kiosk tại một trong hai nhà máy |
-| Kích thích | Quét QR và phát sinh yêu cầu xử lý ra/vào |
-| Môi trường | Giờ đổi ca; khoảng 800 giao dịch/30 phút/mỗi nhà máy, các tác vụ khác đang hoạt động phù hợp thiết kế |
-| Đối tượng | Toàn đường phản hồi kiosk, gồm phần mềm trạm, mạng, backend, DB và phần API cổng nằm trong phạm vi đo |
-| Phản hồi | Trả trạng thái đúng cho kiosk, không bỏ qua kiểm quyền/ghi bền vững để đạt thời gian |
-| Thước đo | Không quá 2 giây theo đề. TODO Q-01: chốt điểm đầu/cuối và môi trường; đo end-to-end và lưu phân bố latency/lỗi |
+| Hiệu năng | Nhân viên cần qua cổng kịp thời, kiosk phản hồi trong giới hạn đề |
+| Tin cậy và tính đúng dữ liệu | Bản ghi chấm công phục vụ báo cáo/đối soát, cần tránh mất hoặc ghi trùng |
+| Phân quyền và kiểm toán | Người dùng chỉ làm/xem việc được cấp quyền; hành động cần truy vết |
+| Bảo vệ dữ liệu cá nhân | QR, báo cáo, log và bản sao dữ liệu có thể chứa thông tin nhạy cảm |
+| Tích hợp và thời hạn | Dữ liệu phải được HR/Payroll tiếp nhận và sẵn sàng trước hạn |
+| Dễ thay đổi | Adapter và mô-đun rõ giúp xử lý yêu cầu mới/API thay đổi; đây là mục tiêu nhóm đề xuất |
 
-Chưa được thay yêu cầu thành "backend dưới 2 giây" hoặc "p95 dưới 2 giây". Percentile có thể báo thêm nhưng không tự thay thế giới hạn đề. Tải trung bình không thay cho kịch bản burst; số kiosk và mức đồng thời là Q-02.
+## 2. Tiêu chí đánh giá
 
-**Tactic đề xuất:** giữ HR ngoài luồng kiosk; truy vấn/index phù hợp; timeout tổng có ngân sách theo điểm đo; giới hạn tác vụ báo cáo/export; đo latency từng bước. Các ngân sách ms, số instance và concurrency là TODO dựa trên số đo, không bịa thành kết quả.
-
-**Kế hoạch M2:** đo từ điểm đầu tới điểm cuối đã thống nhất; tải mỗi nhà máy và hai nhà máy cùng hoạt động; có burst/truy vấn báo cáo theo giả định được ghi; thu cả tỷ lệ lỗi, không chỉ latency thành công.
-
-### QA-02: Ghi dữ liệu bền vững và xử lý lặp
-
-**Nguồn:** NFR-02; D-05 là chi tiết hóa đề xuất. **Tính chất:** Reliability/Data integrity. **Liên quan:** UC-05, UC-08.
-
-| Phần | Nội dung |
-| --- | --- |
-| Nguồn kích thích | Kiosk hoặc worker xử lý lại cùng đơn vị công việc |
-| Kích thích | Một sự kiện hợp lệ cần ghi hoặc cùng request được gửi lại |
-| Môi trường | Vận hành bình thường theo Q-10; gửi lại cùng yêu cầu là kịch bản độ tin cậy bổ sung |
-| Đối tượng | AccessAttempt, AttendanceEvent, database và công việc xuất HR |
-| Phản hồi | Ghi bền vững theo A-02; lưu khóa ổn định; xử lý lặp không tạo thêm sự kiện cho cùng đơn vị công việc |
-| Thước đo | Theo đề: không mất bản ghi trong vận hành bình thường. Đề xuất: mọi sự kiện đã được xác nhận ghi có bản ghi đã commit; cùng khóa/nội dung tạo tối đa một sự kiện tương ứng |
-
-Phải xác định nguồn sự kiện và thời điểm hệ thống xác nhận ghi. So sánh số lượt đã mở lệnh cổng với số nhân viên đã đi qua là không đủ khi A-02 chưa được chốt.
-
-**Tactic đề xuất:** transaction DB; unique constraint cho khóa xử lý; giữ trạng thái tiến trình; ghi dữ liệu và công việc xuất cùng transaction khi chọn outbox; đối soát các trạng thái còn dở dang. Không dùng hàng đợi chỉ ở RAM để làm bằng chứng ghi bền vững.
-
-DB transaction không bao phủ API thiết bị/HR. Outbox không tự tạo exactly-once end-to-end; downstream cần hỗ trợ khóa ổn định hoặc tra cứu/đối soát. Cơ sở: [Transactional Outbox](https://learn.microsoft.com/en-us/azure/architecture/databases/guide/transactional-out-box-cosmos), [Idempotent Consumer](https://learn.microsoft.com/en-us/azure/architecture/patterns/idempotent-consumer).
-
-**Kế hoạch M2:** đối chiếu dữ liệu nguồn đã xác nhận; gửi lặp tuần tự/đồng thời; kiểm tra lỗi trước/sau commit và sau ACK; các thử nghiệm sự cố ngoài vận hành bình thường được ghi là đánh giá bổ sung. Backup định kỳ chưa chứng minh không mất mọi dữ liệu khi có thảm họa; RPO/RTO là TODO.
-
-### QA-03: Phân quyền và audit
-
-**Nguồn:** NFR-03. **Tính chất:** Security/Auditability. **Liên quan:** UC-01, UC-02, UC-06, UC-07, UC-09.
-
-| Phần | Nội dung |
-| --- | --- |
-| Nguồn kích thích | Người dùng hoặc trạm có/không có quyền |
-| Kích thích | Gọi API xem báo cáo, đổi quyền/cấu hình hoặc xử lý ra/vào |
-| Môi trường | Phiên người dùng và danh tính thiết bị; có cả yêu cầu vượt quyền/phạm vi |
-| Đối tượng | Backend policy enforcement, dữ liệu và audit |
-| Phản hồi | Kiểm role + scope phía backend, từ chối hành động không được phép; ghi dấu vết theo danh mục hành động kiểm toán |
-| Thước đo | Đề xuất: mọi thao tác trong danh mục kiểm toán đã thống nhất có actor, action, target/scope, thời gian, outcome và correlation ID; yêu cầu vượt quyền không đọc/sửa dữ liệu trái phép |
-
-**Tactic đề xuất:** ma trận quyền và scope rõ; enforcement tại API/application, kiểm scope khi truy vấn; danh tính kiosk riêng; audit các thay đổi quyền, QR, station, xuất HR, truy cập nhạy cảm và kết quả ra/vào. Giới hạn dữ liệu cá nhân trong log; không log token QR nguyên văn.
-
-Ẩn nút trên frontend không thực thi quyền. Quản trị kỹ thuật không tự được quyền xem mọi dữ liệu cá nhân. Audit chỉ cho phép thêm theo luồng ứng dụng và giới hạn sửa/xóa; điều đó chưa đủ để khẳng định chống sửa đổi tuyệt đối khi quản trị DB còn toàn quyền.
-
-**Kế hoạch M2:** ma trận actor-action-scope; gọi API trực tiếp; truy vấn dữ liệu nhà máy/nhân viên ngoài scope; kiểm audit cả hành động thành công và bị từ chối theo danh mục.
-
-### QA-04: Bảo vệ dữ liệu cá nhân
-
-**Nguồn:** NFR-04. **Tính chất:** Privacy/Security. **Liên quan:** V-05, V-06.
-
-| Phần | Nội dung |
-| --- | --- |
-| Nguồn kích thích | Người dùng, thiết bị hoặc tiến trình xử lý dữ liệu |
-| Kích thích | Hiển thị QR, đọc báo cáo, gửi HR, ghi log hoặc lưu backup |
-| Môi trường | Vận hành và lưu trữ dữ liệu; có truy cập không được phép |
-| Đối tượng | QR, API, DB, audit/log và bản sao dữ liệu |
-| Phản hồi | Chỉ dùng/hiển thị dữ liệu cần thiết, kiểm quyền, bảo vệ truyền/lưu và áp dụng chính sách lưu giữ đã được duyệt |
-| Thước đo | TODO Q-09: xác định quy định và retention. Đề xuất kỹ thuật: không đưa PII trực tiếp vào QR; không ghi credential/token/bí mật nguyên văn vào log; truy cập sai quyền bị từ chối |
-
-QR không chứa PII vẫn có thể là credential nhạy cảm. Chữ ký xác nhận nguồn/tính toàn vẹn, không ngăn người khác chụp và sử dụng QR còn hiệu lực. Expiry/rotation/nonce là các lựa chọn giảm rủi ro, cần đánh giá tương tác với gửi lại và lỗi cổng.
-
-**Tactic đề xuất:** TLS cho đường truyền thích hợp; quản lý secret/key; tối thiểu hóa EmployeeRef; phạm vi đọc dữ liệu; mã hóa lưu trữ/backup theo nền tảng chọn; retention và kiểm soát bản sao. Không tự tuyên bố tuân thủ một luật cụ thể khi chưa xác định quy định áp dụng.
-
-### QA-05: Tích hợp HR và thời hạn dữ liệu
-
-**Nguồn:** INT-02. **Tính chất:** Interoperability/Timeliness. **Liên quan:** UC-08, V-03/V-04.
-
-| Phần | Nội dung |
-| --- | --- |
-| Nguồn kích thích | Lịch gửi hoặc HR được phép khởi động lô |
-| Kích thích | Gửi dữ liệu chấm công của kỳ cần đối soát |
-| Môi trường | Trước hạn ngày đầu tháng; xét API tạm lỗi hoặc có partial success |
-| Đối tượng | ExportBatch, worker, HR adapter và API HR |
-| Phản hồi | Gửi dữ liệu theo contract, lưu kết quả tiếp nhận, thử lại an toàn/đối soát và cảnh báo phần chưa hoàn tất |
-| Thước đo | Dữ liệu phải sẵn sàng tại HR để đối soát trước 12:00 ngày đầu tháng. A-03/Q-06 xác định múi giờ, kỳ và bằng chứng phía HR |
-
-HTTP 202 hoặc kết quả "đã nhận để xử lý" có thể chưa chứng minh dữ liệu đã sẵn sàng để đối soát. Cần contract status/receipt rõ. Đề không yêu cầu việc đối soát phải xong trước hạn.
-
-**Tactic đề xuất:** công việc lưu bền vững, định danh lô/sự kiện, retry/backoff có giới hạn, theo dõi ACK/partial success, khóa tránh scheduler trùng, lịch/cảnh báo đủ sớm. Tần suất gửi, cutoff và ngưỡng cảnh báo cần chốt; không gán số tùy ý thành yêu cầu đề.
-
-### QA-06: Lỗi điều khiển cổng với kết quả chưa biết
-
-**Nguồn:** đề xuất phân tích rủi ro cho INT-01/NFR-02, không phải SLA sự cố đã được đề nêu.
-
-| Phần | Nội dung |
-| --- | --- |
-| Nguồn kích thích | Lời gọi API turnstile |
-| Kích thích | Timeout hoặc mất phản hồi sau khi lệnh có thể đã thực hiện |
-| Môi trường | Sự cố mạng/controller ngoài luồng bình thường |
-| Đối tượng | AccessAttempt, Turnstile Adapter, kiosk và dữ liệu chấm công |
-| Phản hồi | Giữ trạng thái UNKNOWN; tra cứu/callback/đối soát nếu thiết bị hỗ trợ; báo người có trách nhiệm; không lặp lệnh mù quáng |
-| Thước đo | Đề xuất: không báo thành công khi kết quả chưa biết; trạng thái được truy vết và có đường xử lý. Thời hạn xử lý sự cố là TODO |
-
-Chính sách ra/vào khi sự cố, vận hành thủ công và điều khiển khẩn cấp theo quy trình của công ty/hệ thống turnstile cần xác nhận. Bộ tài liệu chưa quy định tự mở/tự khóa mọi cổng khi mất mạng.
-
-### QA-07: Khả năng thay đổi adapter
-
-**Nguồn:** đề xuất hỗ trợ SOLID và yêu cầu tăng dần.
-
-| Phần | Nội dung |
-| --- | --- |
-| Nguồn kích thích | Nhóm phát triển |
-| Kích thích | Thay API HR hoặc nhà cung cấp controller |
-| Môi trường | Lúc thiết kế/phát triển phiên bản mới |
-| Đối tượng | Interface/adapter tích hợp và mô-đun nghiệp vụ |
-| Phản hồi | Thay implementation adapter và mapping cần thiết; giữ nghiệp vụ cốt lõi khi semantic contract không đổi |
-| Thước đo | Đề xuất: thay adapter không buộc frontend/domain phụ thuộc SDK nhà cung cấp; contract được kiểm tra. Nếu semantic đổi thì phải sửa nghiệp vụ tương ứng |
-
-Không cam kết "chỉ sửa đúng một file" hoặc "không sửa nghiệp vụ trong mọi trường hợp".
-
-## 3. Các quyết định cần quản lý
-
-| ADR | Nội dung | Tình trạng | Người cung cấp đầu vào |
+| Mã | Tình huống | Hệ thống cần làm gì? | Cách đánh giá |
 | --- | --- | --- | --- |
-| [ADR-0001](../decision/ADR-0001-architecture-style.md) | Cách tổ chức backend | Có bản Proposed | TV2 + TV5 |
-| ADR-0002 | Nguồn xác nhận sự kiện chấm công / A-02 | Đề nghị tạo khi chọn quy tắc; chưa có file | TV1 + TV4 + TV5 |
-| ADR-0003 | Chính sách credential QR | Đề nghị tạo nếu quyết định ảnh hưởng bảo mật/luồng; chưa có file | TV3 + TV5 |
-| ADR-0004 | Cơ chế gửi HR bền vững và xử lý lặp | Đề nghị tạo; chưa có file | TV3 + TV5 |
-| ADR-0005 | Topology/kết nối nhà máy và chính sách offline | Đề nghị tạo nếu nhóm chốt; chưa có file | TV2 + TV3 |
-| ADR-0006 | Công nghệ/mô hình lưu trữ chính | Đề nghị tạo khi có lựa chọn; chưa có file | TV5 |
+| QA-01 | Quét QR giờ đổi ca | Phản hồi đúng tại kiosk | NFR-01: không quá 2 giây với khoảng 800 giao dịch/30 phút/mỗi nhà máy; xác định điểm đầu/cuối đo và xét lượt quét dồn |
+| QA-02 | Ghi giao dịch và gửi lại cùng yêu cầu | Ghi bền vững, xử lý yêu cầu lặp | NFR-02: không mất bản ghi trong vận hành bình thường; nhóm đề xuất thêm kiểm tra không ghi trùng cùng request_id |
+| QA-03 | Người dùng thao tác trong/ngoài quyền | Cho phép đúng vai trò/phạm vi; ghi nhật ký | NFR-03: kiểm quyền ở backend; kiểm tra việc xem/sửa dữ liệu và dấu vết hành động |
+| QA-04 | Hiển thị, truyền hoặc lưu thông tin cá nhân | Bảo vệ thông tin, giới hạn truy cập/lưu giữ | NFR-04: xác định quy định áp dụng; kiểm dữ liệu trong QR, API, DB, log và backup |
+| QA-05 | Gửi dữ liệu sang HR | Theo dõi tiếp nhận, lỗi và gửi lại | INT-02: dữ liệu sẵn sàng ở HR trước 12:00 ngày đầu tháng; có bằng chứng phía HR |
 
-Mỗi ADR giải thích một quyết định đáng kể: Context, Alternatives, Decision, Status, Consequences; bổ sung yêu cầu và điều kiện xem xét lại. Số lượng ADR cụ thể không được đề quy định. Chọn các quyết định thật sự ảnh hưởng cấu trúc, interface, chất lượng hoặc vận hành.
+Yêu cầu 2 giây áp dụng cho kiosk trong điều kiện đề cho; đo backend riêng hoặc báo p95 chưa tự thay thế yêu cầu đó. Quy tắc ghi nhận sự kiện theo A-02 phải rõ trước khi đánh giá dữ liệu.
 
-## 4. Nguyên tắc thiết kế áp dụng cho TMC
+### Mẫu kịch bản chất lượng QA-01
 
-### 4.1 SOLID
+Một kịch bản có sáu phần:
 
-| Nguyên tắc | Cách hiểu | Cách áp dụng dự kiến |
-| --- | --- | --- |
-| Single Responsibility | Thành phần có trách nhiệm gắn với một lý do thay đổi chính | QR Credential quản lý credential; Attendance quản lý sự kiện; HR adapter mapping API; không gom vào một service khổng lồ |
-| Open/Closed | Có điểm mở rộng phù hợp để bổ sung biến thể mà ít sửa phần ổn định | TurnstileGateway/HRGateway cho phép thêm adapter; chính sách QR/ra vào tách khỏi giao tiếp thiết bị |
-| Liskov Substitution | Implementation thay thế phải giữ contract và hành vi kỳ vọng | Adapter phải phân biệt success/rejected/unknown theo contract; không biến timeout thành success để "khớp interface" |
-| Interface Segregation | Bên dùng chỉ phụ thuộc interface cần thiết | AttendanceQueryPort, AttendanceWritePort, TurnstileGateway, HRGateway có trách nhiệm vừa đủ |
-| Dependency Inversion | Chính sách nghiệp vụ phụ thuộc abstraction; hạ tầng triển khai abstraction | Access Control dùng port; adapter HTTP/DB triển khai; domain không import SDK vendor hoặc driver DB |
-
-Dependency Injection là cách wiring implementation, không đồng nghĩa toàn bộ Dependency Inversion. SOLID cần được chứng minh bằng trách nhiệm/interface/dependency dự kiến; không chỉ chép định nghĩa.
-
-### 4.2 Nguyên tắc bổ trợ
-
-| Nguyên tắc | Quy tắc cụ thể trong thiết kế đề xuất |
+| Thành phần | Ví dụ cho TMC |
 | --- | --- |
-| Separation of concerns | Phân biệt UI, điều phối use case, quy tắc nghiệp vụ và hạ tầng |
-| Least privilege | Cấp action và data scope đủ dùng; kiểm quyền ở backend; kiosk có danh tính riêng |
-| Explicit ownership | Module sở hữu dữ liệu; module khác dùng interface hoặc read model được quy định |
-| Durable acknowledgment | Chỉ nói đã ghi khi commit tương ứng đã thành công; phân biệt lệnh cổng và AttendanceEvent |
-| Idempotency | Khóa ổn định, unique constraint/ghi nguyên tử; xét hành động ngoài DB và nội dung khác dùng chung khóa |
-| Time consistency | Phân biệt thời gian thiết bị/nhận/ghi; quy ước thời gian tuyệt đối và múi giờ báo cáo theo A-03 |
-| Observability | Trace/correlation ID, metric latency/lỗi/trạng thái công việc; audit có danh mục và hạn chế dữ liệu nhạy cảm |
+| Nguồn kích thích | Nhân viên |
+| Kích thích | Quét QR tại kiosk |
+| Môi trường | Giờ đổi ca, tải đề đã cho |
+| Đối tượng | Đường xử lý từ kiosk qua mạng/backend/DB và phần API cổng thuộc phép đo |
+| Phản hồi | Kiểm tra và trả trạng thái phù hợp |
+| Thước đo | Không quá 2 giây theo điểm đo đã thống nhất |
 
-## 5. Đánh đổi cần trình bày
+TV3 có thể viết QA-02..QA-05 theo mẫu này khi cần giải thích sâu hơn trong báo cáo.
 
-- Kiểm tra và ghi bền vững thêm thời gian nhưng hỗ trợ an toàn/quyền và dữ liệu đúng; phải đo toàn luồng.
-- Backend trung tâm thuận tiện quản trị và dữ liệu chung nhưng phụ thuộc kết nối nhà máy; edge/offline thêm vấn đề đồng bộ, quyền bị thu hồi và trạng thái thiết bị.
-- Credential ngắn hạn giảm cửa sổ sao chép nhưng cần clock/refresh và xử lý khi điện thoại mất mạng; QR tĩnh dễ dùng nhưng có rủi ro sử dụng lại.
-- Gửi HR bất đồng bộ tách latency khỏi kiosk nhưng dữ liệu HR có độ trễ; cần lịch, nhận biết lỗi và bằng chứng hoàn thành trước hạn.
+## 3. Cách thiết kế để hỗ trợ các yêu cầu
 
-## 6. Điều kiện hoàn thành cho TV3
+- **Tốc độ:** giữ đường xử lý kiosk ngắn; HR chạy bằng tác vụ nền; truy vấn/index và số tác vụ đồng thời cần phù hợp tải.
+- **Dữ liệu:** dùng transaction DB (một nhóm thao tác cùng được ghi hoặc cùng hủy), khóa duy nhất và mã yêu cầu ổn định. Ghi nhận đã lưu sau khi DB xác nhận.
+- **Gửi HR:** lưu công việc trước khi gửi; theo dõi xác nhận, lỗi và gửi lại. Nếu chọn outbox, ghi dữ liệu và việc cần gửi trong cùng transaction DB.
+- **Quyền và audit:** kiểm vai trò/phạm vi ở backend; log hoạt động quan trọng với người thực hiện, thời gian, đối tượng và kết quả.
+- **Thông tin cá nhân:** hạn chế dữ liệu trong QR/log; bảo vệ đường truyền, DB, backup và khóa truy cập. Nhóm cần chốt thời hạn lưu giữ/quy định áp dụng.
 
-- [ ] QA-01..QA-05 giữ đúng yêu cầu gốc và có thước đo/câu hỏi rõ.
-- [ ] QA-06/QA-07 và các thước đo thêm được ghi là đề xuất.
-- [ ] ADR khớp lựa chọn và trạng thái duyệt thực tế.
-- [ ] SOLID gắn với module/interface cụ thể của TV5.
-- [ ] Đánh đổi và rủi ro có trong báo cáo; chưa đo thì không ghi đã đạt.
-- [ ] TV1 rà yêu cầu; TV2 rà tính nhất quán với cấu trúc/triển khai.
+Lỗi timeout từ turnstile/HR có thể xảy ra sau khi phía ngoài đã thực hiện. Cần lưu trạng thái chưa biết, tra cứu/đối soát hoặc dùng cơ chế xử lý lặp của API trước khi gửi lại. Transaction DB và outbox không tự bảo đảm hành động bên ngoài xảy ra đúng một lần.
+
+QR có chữ ký hoặc thời hạn giúp xác thực/giảm rủi ro, nhưng vẫn có thể bị chụp lại để dùng trong thời gian còn hiệu lực. Chính sách QR cần được giải thích cùng các giới hạn.
+
+## 4. Áp dụng SOLID
+
+| Nguyên tắc | Cách áp dụng cho TMC |
+| --- | --- |
+| **S - Một trách nhiệm chính** | Tách xử lý QR, chấm công và gửi HR theo trách nhiệm |
+| **O - Dễ mở rộng phần phù hợp** | Có giao diện adapter để thêm cách tích hợp cổng/HR mà ít sửa phần nghiệp vụ ổn định |
+| **L - Thay thế vẫn giữ đúng hành vi** | Adapter thay thế phải giữ cách hiểu kết quả thành công/từ chối/chưa biết; timeout không được biến thành thành công |
+| **I - Giao diện vừa đủ dùng** | Tách giao diện đọc chấm công, ghi chấm công, điều khiển cổng và gửi HR |
+| **D - Phụ thuộc vào giao diện** | Nghiệp vụ gọi giao diện chung; adapter DB/HTTP thực hiện; nghiệp vụ không gắn trực tiếp SDK nhà cung cấp |
+
+TV3 liên hệ các nguyên tắc này với mô-đun/interface mà TV5 chọn. Bổ sung nguyên tắc phân quyền tối thiểu, tách trách nhiệm và dữ liệu có chủ sở hữu rõ.
+
+## 5. Quyết định và đánh đổi
+
+Ghi lựa chọn kiến trúc trong [ADR-0001](../decision/ADR-0001-architecture-style.md). Các quyết định quan trọng khác có thể ghi thêm ADR khi nhóm đã chọn: cách xác nhận chấm công, chính sách QR, gửi HR, DB hoặc phương án mất mạng.
+
+Giải thích các đánh đổi chính: ghi dữ liệu/kiểm quyền cần thời gian; backend trung tâm phụ thuộc kết nối; gửi HR nền có độ trễ; QR ngắn hạn cần cơ chế làm mới. Nếu đề xuất offline/HA/backup, nêu mức phục hồi và giới hạn thay vì coi đó là bảo đảm không mất mọi dữ liệu.
+
+## 6. Việc TV3 cần hoàn thiện
+
+- Chốt cách đo các tiêu chí, đặc biệt phản hồi kiosk và hạn HR.
+- Giải thích lựa chọn hỗ trợ chất lượng ra sao và hạn chế còn lại.
+- Hoàn thiện ADR theo quyết định thật và áp dụng SOLID cụ thể.
