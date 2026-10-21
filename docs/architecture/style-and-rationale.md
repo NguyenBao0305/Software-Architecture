@@ -27,6 +27,8 @@ Phân lớp, mô-đun và cách giao tiếp có thể kết hợp. Ví dụ modu
 
 Chọn **modular monolith**: backend chia thành các phần người dùng/QR, trạm cổng, ra vào, chấm công, báo cáo/kiểm toán và tích hợp HR. Trách nhiệm chi tiết nằm trong [thiết kế backend](../frontend-backend-database.md).
 
+Lựa chọn này áp dụng cho **backend trung tâm**. Theo [TV1 ngày 19/10/2026](../requirements.md), có thêm Gate Agent/DB cục bộ tại từng nhà máy; Agent nhận quét, ghi công và gọi cổng trong LAN. Phân bổ tại biên không bắt buộc tách các mô-đun trung tâm thành microservice. TV2 hoàn thiện lý do cho tổ hợp này.
+
 Áp dụng thêm hai cách tổ chức:
 
 - **Ports and Adapters:** nghiệp vụ gọi qua giao diện chung; adapter thực hiện lời gọi API HR/turnstile. Khi đổi nhà cung cấp, có thể thay phần tích hợp và mapping tương ứng.
@@ -36,7 +38,7 @@ Lý do: phù hợp chia việc cho nhóm, thuận tiện quản lý dữ liệu 
 
 ## 4. Đánh đổi và giới hạn
 
-- Backend/DB trung tâm gặp lỗi có thể ảnh hưởng cả hai nhà máy; phải nêu cách kết nối và xử lý sự cố theo A-01.
+- Backend/DB trung tâm lỗi làm gián đoạn quản trị/báo cáo và đồng bộ; Agent chỉ nhận quét tiếp khi đủ điều kiện offline. Hỏng Agent/LAN/DB cục bộ có thể dừng nhận quét ở nhà máy đó.
 - Báo cáo hoặc gửi HR có thể cạnh tranh tài nguyên với kiosk; cần giới hạn tác vụ và đo tải khi triển khai.
 - Transaction DB không bao phủ API cổng/HR. Cần lưu trạng thái, xử lý timeout và tránh ghi/gửi trùng.
 - Tải 800 giao dịch/30 phút là một cửa sổ tải; vẫn phải xét lượt quét dồn và độ trễ thiết bị. Chọn kiến trúc chưa chứng minh đã đạt 2 giây.

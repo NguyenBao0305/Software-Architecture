@@ -2,7 +2,7 @@
 
 **Phụ trách: TV2.** Việc cần làm: trình bày từng bước tạo kiến trúc logic và vật lý, dùng các sơ đồ để giải thích cấu trúc và cách hoạt động.
 
-Bản mẫu dùng [modular monolith](style-and-rationale.md) và backend trung tâm hoạt động online. Nhóm cần chốt các giả định trong [requirements.md](../requirements.md) rồi cập nhật sơ đồ.
+Bản nháp dùng [modular monolith](style-and-rationale.md) ở trung tâm, kết hợp Gate Agent tại từng nhà máy theo [cơ sở TV1 đã chốt](../requirements.md). TV2 tiếp tục hoàn thiện cấu hình hạ tầng và lý do kiến trúc; mọi lượt quét không phải đi qua WAN.
 
 ## 1. Đi từ yêu cầu đến kiến trúc
 
@@ -49,17 +49,19 @@ flowchart LR
         Portal["Web Portal"]
         Kiosk["Gate Station Client"]
         Portal -->|"HTTPS API"| API["Backend API"]
-        Kiosk -->|"Yêu cầu quét"| API
+        Kiosk -->|"Quét QR trong LAN"| Agent["Gate Agent tại nhà máy"]
+        Agent -->|"Commit công và outbox"| LocalDB[("DB cục bộ")]
+        Agent <-->|"Chính sách, sự kiện, ACK"| API
         API -->|"Ghi/đọc dữ liệu"| DB[("Database")]
         Worker["Worker - tác vụ nền"] -->|"Công việc gửi và kết quả"| DB
     end
     User --> Portal
     Employee --> Kiosk
-    API -->|"Adapter điều khiển cổng"| Gate["Turnstile API"]
+    Agent -->|"Adapter trong LAN"| Gate["Turnstile API"]
     Worker -->|"Adapter gửi chấm công"| HR["HR/Payroll API"]
 ```
 
-Portal, kiosk client, API và worker là các ứng dụng/tiến trình; DB là nơi lưu trữ. API và worker dùng cùng codebase theo phương án đề xuất. C4 gọi các đơn vị này là container; từ này không đồng nghĩa Docker.
+Portal, kiosk client, Gate Agent, API và worker là các ứng dụng/tiến trình; có DB cục bộ và DB hợp nhất trung tâm. API và worker trung tâm dùng cùng codebase theo phương án đề xuất. C4 gọi các đơn vị này là container; từ này không đồng nghĩa Docker. Agent ghi công của nhà máy ở cả online/offline; trung tâm không ghi song song qua một đường quét thứ hai.
 
 Backend chia các mô-đun theo [bảng trách nhiệm](../frontend-backend-database.md): người dùng/quyền, QR, trạm, ra vào, chấm công, báo cáo, audit, HR và quản trị. Có thể thêm component diagram cho luồng ra/vào nếu cần giải thích sâu hơn.
 
@@ -72,11 +74,21 @@ flowchart TB
     Browser["Smartphone / trình duyệt người dùng"]
     subgraph BD["Nhà máy Bình Dương"]
         KioskBD["Thiết bị kiosk chạy Station Client"]
+        AgentBD["Gate Agent Bình Dương"]
+        DBBD[("DB cục bộ/outbox")]
         GateBD["Controller turnstile hiện có"]
+        KioskBD --> AgentBD
+        AgentBD --> DBBD
+        AgentBD -->|"API LAN"| GateBD
     end
     subgraph LA["Nhà máy Long An"]
         KioskLA["Thiết bị kiosk chạy Station Client"]
+        AgentLA["Gate Agent Long An"]
+        DBLA[("DB cục bộ/outbox")]
         GateLA["Controller turnstile hiện có"]
+        KioskLA --> AgentLA
+        AgentLA --> DBLA
+        AgentLA -->|"API LAN"| GateLA
     end
     subgraph Center["Môi trường trung tâm đề xuất"]
         WebHost["Web server phục vụ Portal"]
@@ -86,16 +98,14 @@ flowchart TB
     end
     Browser -->|"Tải Portal"| WebHost
     Browser -->|"Gọi API"| AppHost
-    KioskBD -->|"Mạng kết nối API"| AppHost
-    KioskLA -->|"Mạng kết nối API"| AppHost
-    AppHost -->|"API cổng - cần xác nhận đường kết nối"| GateBD
-    AppHost -->|"API cổng - cần xác nhận đường kết nối"| GateLA
+    AgentBD <-->|"HTTPS/mTLS qua VPN"| AppHost
+    AgentLA <-->|"HTTPS/mTLS qua VPN"| AppHost
     AppHost -->|"API gửi dữ liệu"| HR["HR/Payroll - hạ tầng hiện có"]
 ```
 
 Các khối nhà máy/trung tâm là nơi triển khai; hộp bên trong là thiết bị hoặc máy chủ. Mỗi khối kiosk có thể đại diện nhiều trạm, không khẳng định mỗi nhà máy chỉ có một kiosk. Hình chưa chốt số máy chủ hoặc phương án dự phòng.
 
-Nhóm chọn trung tâm đặt nội bộ hay cloud. Xác nhận backend có đường tới API cổng trong LAN hai nhà máy; nếu không, cần connector tại nhà máy hoặc đổi cách triển khai. Nêu cách xử lý mất mạng và giới hạn bản online; chưa mặc định có tính năng offline.
+TV2 lựa chọn hạ tầng trung tâm nội bộ/cloud và giải thích. Kết nối cổng đã chốt qua Gate Agent trong LAN; Agent chủ động kết nối trung tâm, không công khai controller ra Internet. Mất WAN tiếp tục có điều kiện theo lease tối đa 4 giờ, QR còn hạn và DB/LAN/thời gian hợp lệ; công được commit trước lệnh cổng, đồng bộ lại không trùng. Xem mục 8 của TV1.
 
 ## 6. Việc TV2 cần hoàn thiện
 

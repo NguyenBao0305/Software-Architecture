@@ -4,6 +4,8 @@
 
 Cơ sở: [requirements.md](../requirements.md). Đây là tiêu chí và kế hoạch đánh giá; M1 chưa có kết quả kiểm thử để khẳng định đã đạt.
 
+TV1 ngày 19/10/2026 đã chốt A-01..A-05 và bổ sung NFR-05..NFR-09. TV3 dùng đầy đủ bảng NFR/kịch bản AC tại đó để hoàn thiện phần này: đo kiosk qua Agent/DB cục bộ/API cổng; commit công theo SCAN_ACCEPTED; offline với lease còn hạn; QR 24 giờ; HR có receipt/watermark; sáu nhóm vai trò với người duyệt độc lập. Bảng QA dưới đây chưa thay thế toàn bộ tiêu chí TV1.
+
 ## 1. Đặc tính quan trọng của TMC
 
 | Mặt cần quan tâm | Vì sao quan trọng? |
@@ -45,7 +47,7 @@ TV3 có thể viết QA-02..QA-05 theo mẫu này khi cần giải thích sâu h
 ## 3. Cách thiết kế để hỗ trợ các yêu cầu
 
 - **Tốc độ:** giữ đường xử lý kiosk ngắn; HR chạy bằng tác vụ nền; truy vấn/index và số tác vụ đồng thời cần phù hợp tải.
-- **Dữ liệu:** dùng transaction DB (một nhóm thao tác cùng được ghi hoặc cùng hủy), khóa duy nhất và mã yêu cầu ổn định. Ghi nhận đã lưu sau khi DB xác nhận.
+- **Dữ liệu:** Agent commit lượt quét, công, audit, lệnh cổng và outbox trong transaction cục bộ rồi mới gửi lệnh cổng; dùng khóa duy nhất và mã yêu cầu ổn định. Chỉ báo đã ghi sau commit; giữ trạng thái cổng/đồng bộ riêng.
 - **Gửi HR:** lưu công việc trước khi gửi; theo dõi xác nhận, lỗi và gửi lại. Nếu chọn outbox, ghi dữ liệu và việc cần gửi trong cùng transaction DB.
 - **Quyền và audit:** kiểm vai trò/phạm vi ở backend; log hoạt động quan trọng với người thực hiện, thời gian, đối tượng và kết quả.
 - **Thông tin cá nhân:** hạn chế dữ liệu trong QR/log; bảo vệ đường truyền, DB, backup và khóa truy cập. Nhóm cần chốt thời hạn lưu giữ/quy định áp dụng.
@@ -70,7 +72,7 @@ TV3 liên hệ các nguyên tắc này với mô-đun/interface mà TV5 chọn. 
 
 Ghi lựa chọn kiến trúc trong [ADR-0001](../decision/ADR-0001-architecture-style.md). Các quyết định quan trọng khác có thể ghi thêm ADR khi nhóm đã chọn: cách xác nhận chấm công, chính sách QR, gửi HR, DB hoặc phương án mất mạng.
 
-Giải thích các đánh đổi chính: ghi dữ liệu/kiểm quyền cần thời gian; backend trung tâm phụ thuộc kết nối; gửi HR nền có độ trễ; QR ngắn hạn cần cơ chế làm mới. Nếu đề xuất offline/HA/backup, nêu mức phục hồi và giới hạn thay vì coi đó là bảo đảm không mất mọi dữ liệu.
+Giải thích đánh đổi: ghi dữ liệu/kiểm quyền cần thời gian; quản trị/đồng bộ trung tâm phụ thuộc kết nối; gửi HR nền có độ trễ; QR 24 giờ có rủi ro bị chia sẻ. Offline và mục tiêu backup đã được TV1 chọn; mô tả phục hồi và giới hạn theo NFR-05/NFR-08, không coi đó là bảo đảm không mất mọi dữ liệu.
 
 ## 6. Việc TV3 cần hoàn thiện
 

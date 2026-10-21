@@ -8,7 +8,7 @@ ADR là bản ghi một quyết định kiến trúc quan trọng. Nhóm chốt 
 
 TMC có hai nhà máy, dùng QR để kiểm soát ra vào và ghi chấm công. Hệ thống cần tích hợp turnstile và HR/Payroll, đáp ứng thời gian phản hồi, lưu dữ liệu tin cậy, phân quyền và kiểm toán.
 
-Nhóm có 5 người. Đề chưa yêu cầu từng phần nghiệp vụ phải triển khai độc lập; kết nối tại nhà máy và nhu cầu hoạt động offline còn cần chốt.
+Nhóm có 5 người. Đề chưa yêu cầu từng phần nghiệp vụ triển khai độc lập. TV1 đã chốt kết nối cổng qua Gate Agent từng nhà máy và hoạt động khi mất WAN có điều kiện; xem [requirements.md](../requirements.md), ngày 19/10/2026. ADR này vẫn là bản đề xuất kiểu kiến trúc trung tâm để TV3 hoàn thiện.
 
 ## 2. Các phương án
 
@@ -16,7 +16,7 @@ Monolith phân lớp, modular monolith và microservices. So sánh nằm trong [
 
 ## 3. Quyết định đề xuất và lý do
 
-Tổ chức backend theo **modular monolith**, chia mô-đun nghiệp vụ có giao diện rõ. API xử lý yêu cầu online; worker xử lý gửi dữ liệu HR trong cùng codebase. Dùng adapter để tách nghiệp vụ khỏi API nhà cung cấp.
+Tổ chức backend trung tâm theo **modular monolith**, chia mô-đun nghiệp vụ có giao diện rõ. API quản trị/nhận đồng bộ; worker gửi HR trong cùng codebase. Gate Agent từng nhà máy xử lý lượt quét, commit công/outbox trong DB cục bộ rồi gọi turnstile trong LAN. Dùng adapter để tách nghiệp vụ khỏi API nhà cung cấp.
 
 Lựa chọn này thuận tiện chia việc, dùng transaction DB nội bộ và vận hành với nhóm nhỏ. Luồng kiosk không chờ HR.
 
@@ -28,6 +28,6 @@ Lựa chọn này thuận tiện chia việc, dùng transaction DB nội bộ v�
 
 ## 5. Khi nào xem xét lại?
 
-Nếu cần vận hành offline, kết nối cổng khác giả định, tải thay đổi lớn hoặc phát sinh nhu cầu triển khai độc lập, nhóm đánh giá lại cấu trúc. Loại DB, chính sách QR và cách xác nhận lượt qua cổng là các lựa chọn cần chốt riêng.
+Nếu tải hoặc giới hạn offline thay đổi lớn, API cổng/HR khác giả định hoặc cần triển khai độc lập, đánh giá lại cấu trúc. QR 24 giờ, ghi công theo SCAN_ACCEPTED và lease tối đa 4 giờ đã được TV1 chọn làm đầu vào; TV3 ghi thêm ADR cho các quyết định này. Loại DB cụ thể thuộc thiết kế TV5.
 
 **TV3 cần bổ sung:** trạng thái/ngày chấp thuận và thay đổi theo quyết định thật của nhóm. Nếu thay một quyết định đã chấp thuận, tạo ADR mới và ghi ADR này đã được thay thế, giữ lại lý do cũ.

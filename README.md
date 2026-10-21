@@ -6,7 +6,9 @@ Nguồn: [Đề Assignment M1](SA_CC_hk261_Assignment_M1.pdf). M1 tập trung v�
 
 ## 1. Phân công 5 người
 
-Điền tên thành viên vào bảng. Các file đã có dàn ý và nội dung mẫu để mỗi người tiếp tục làm.
+Điền tên thành viên vào bảng. TV1 đã hoàn thiện cơ sở yêu cầu phiên bản 1.0 ngày 19/10/2026, kèm [nguồn LaTeX](report-tv1/main.tex), [hướng dẫn báo cáo](report-tv1/README.md) và [PDF](output/pdf/TMC-TV1-M1.pdf). TV2-TV5 tiếp tục hoàn thiện các bản nháp theo cơ sở này.
+
+Bản báo cáo cập nhật ngày 20/10/2026 theo mức chi tiết vừa đủ và thứ tự NFR → FR → Quy ước thiết kế; nội dung dùng để sinh LaTeX nằm tại [report-content.md](report-tv1/report-content.md). Phần trách nhiệm thành viên và các mã quy ước nội bộ không đưa vào báo cáo; [requirements.md](docs/requirements.md) vẫn giữ chi tiết để nhóm tham khảo khi thiết kế.
 
 | Người | Tên | Công việc | File phụ trách |
 | --- | --- | --- | --- |
@@ -38,7 +40,7 @@ Use Case, Sequence, Activity, State Machine và mockup hỗ trợ giải thích 
 
 ## 4. Cách dùng bộ tài liệu
 
-Nội dung ghi **theo đề** là yêu cầu gốc. Nội dung ghi **đề xuất** là cách nhóm có thể thiết kế. `TODO` là việc cần bổ sung. Các phương án thiết kế hiện là bản đề xuất; nhóm chốt lựa chọn rồi cập nhật các file liên quan.
+Trong [cơ sở TV1](docs/requirements.md), **[Đề]** là yêu cầu gốc, **[Chốt]** là lựa chọn theo người đặt bài và **[Bổ sung]** là quy tắc/giả định đã chọn cho thiết kế M1. Đã chốt A-01..A-05: backend trung tâm + Gate Agent, ghi công khi quét hợp lệ đã commit tại nhà máy, giờ Việt Nam, nguồn nhân viên/hợp đồng HR và ma trận quyền. Các bản nháp TV2-TV5 đã cập nhật hướng này nhưng vẫn cần thiết kế chi tiết; `TODO` ở các phần đó không phải điểm chưa chốt của TV1.
 
 Giữ mã `FR` (chức năng), `INT` (tích hợp), `NFR` (phi chức năng) và `UC` (use case) để dễ liên kết nội dung. Định nghĩa và các điểm cần chốt nằm trong [requirements.md](docs/requirements.md).
 
