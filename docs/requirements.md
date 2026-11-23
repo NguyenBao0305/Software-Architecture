@@ -1,5 +1,7 @@
 # TV1 - Bối cảnh, phạm vi và yêu cầu hệ thống TMC
 
+**Tài liệu lưu trữ M1:** giữ cơ sở yêu cầu chi tiết của TV1. Thiết kế tích hợp xem [báo cáo Phase 1 của nhóm](../Report_Phase1_KTPM%20%281%29.pdf); các thay đổi cho giai đoạn sau xem [hướng dẫn M2](m2/HUONG-DAN-M2.md).
+
 **Phiên bản:** 1.0 - 19/10/2026. **Phụ trách:** Thành viên 1 (TV1). **Mốc:** M1 - phân tích yêu cầu và thiết kế hệ thống.
 
 ## 1. Cơ sở đặc tả và trách nhiệm TV1

@@ -1,0 +1,51 @@
+# Local report sources, exports, reviews and temporary files
+/report-tv1/
+/output/
+/tmp/
+
+# Dependencies, builds and test output for M2
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+.nyc_output/
+.turbo/
+.vite/
+.cache/
+*.tsbuildinfo
+*.log
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local configuration and private keys; keep configuration templates
+.env
+.env.*
+!.env*.example
+!.env*.sample
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Editor and operating-system files
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+
+# Source archives and backups
+*.zip
+*.7z
+*.rar
+*.bak
+*.tmp
