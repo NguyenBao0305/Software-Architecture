@@ -18,7 +18,26 @@ Khi có khác biệt về thiết kế tích hợp, đối chiếu báo cáo Pha
 2. [Hướng dẫn thực hiện M2](docs/m2/HUONG-DAN-M2.md): phần kế thừa M1, hai vấn đề mới, phạm vi code, kiến trúc, SOLID, kiểm thử và dàn ý báo cáo.
 3. [Phân công M2 cho 5 thành viên](docs/m2/PHAN-CONG-M2.md): đầu việc, sản phẩm bàn giao, người kiểm chéo và lịch làm đề xuất.
 
-Hai file M2 hiện tại là kế hoạch, chưa phải kết quả lập trình hoặc kiểm thử. Khi bắt đầu viết báo cáo, gom nội dung vào một file `docs/m2/BAO-CAO-M2.md`; hướng dẫn chạy code/demo cập nhật tại README này.
+Hai file hướng dẫn và phân công là kế hoạch của nhóm. Báo cáo chung đã bắt đầu với [phần QR động của TV4](docs/m2/BAO-CAO-M2.md), có trạng thái hiện thực, kiểm thử và các điểm nối với những thành viên khác.
+
+### Build và kiểm thử QR
+
+Cần Node.js 22 trở lên và npm. Từ thư mục gốc của repo:
+
+```powershell
+npm ci
+npm test
+```
+
+Để kiểm tra migration, chống replay đồng thời và rollback, cấu hình kết nối tới một **database PostgreSQL dành cho kiểm thử** bằng PowerShell:
+
+```powershell
+$env:TMC_QR_TEST_DATABASE_URL = 'postgresql://tmc_test@127.0.0.1:5432/tmc_qr_test'
+npm run test:qr:db
+Remove-Item Env:TMC_QR_TEST_DATABASE_URL
+```
+
+Thay URL bằng kết nối thử nghiệm của bạn. Bộ test tự tạo và dọn một schema riêng, yêu cầu user database có quyền tạo schema. Khóa ký chỉ tạo trong bộ nhớ test. [Hợp đồng POST phát QR](contracts/qr/issue.openapi.yaml) và [ranh giới tích hợp TV4](docs/m2/BAO-CAO-M2.md#hiện-thực-và-ranh-giới-tích-hợp) mô tả các port Central, Agent và transaction cần ghép. Luồng P0 xuyên suốt sẽ có lệnh khởi động sau khi các ứng dụng Central, Agent, Portal và Kiosk được tích hợp.
 
 ## Vai trò kế thừa từ M1
 
@@ -36,4 +55,4 @@ Phân công M2 dùng các vai trò này; tên thành viên được ghép theo p
 
 Nguồn LaTeX phần TV1 giữ cục bộ trong `report-tv1/`; bản xuất và PDF riêng TV1 nằm trong `output/`. Hai thư mục này cùng `tmp/` được bỏ qua bởi `.gitignore`. Báo cáo Phase 1 ở thư mục gốc là bản dùng chung trên Git. Nguồn báo cáo tổng hợp, tài nguyên hình và sơ đồ của nhóm được giữ trong các thư mục làm báo cáo của workspace.
 
-Trong `docs/` hiện chỉ giữ yêu cầu M1 và hai file chuẩn bị M2. Các bản nháp kiến trúc/use case cũ đã được thay bằng báo cáo Phase 1; ghi chú review và bản sao Markdown tạm đã được dọn.
+Trong `docs/` có yêu cầu M1, hướng dẫn/phân công M2 và báo cáo M2 chung. Dùng báo cáo Phase 1 để đối chiếu các quyết định và sơ đồ M1.

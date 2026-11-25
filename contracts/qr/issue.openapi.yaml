@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: TMC QR token issuance
+  version: 1.0.0
+  description: >-
+    Central lấy nhân viên từ phiên đã xác thực. POST hợp lệ phát một token mới
+    ràng buộc nhà máy được cấp quyền. Các token đã phát giữ hiệu lực đến khi dùng
+    hoặc hết hạn, theo quyền và policy mà Agent đang áp dụng.
+paths:
+  /api/v1/me/qr-tokens:
+    post:
+      operationId: issueMyQrToken
+      summary: Cấp QR động cho nhân viên đang đăng nhập
+      security:
+        - centralBearer: []
+        - centralSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [factory_id]
+              properties:
+                factory_id:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{1,80}$'
+                  examples: [BINH_DUONG]
+      responses:
+        '201':
+          description: Đã phát QR v1 ký Ed25519, thời hạn demo 30 giây
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [token, expires_at]
+                properties:
+                  token:
+                    type: string
+                    description: JWS compact, typ tmc-attendance-qr+jwt
+                    maxLength: 2048
+                  expires_at:
+                    type: string
+                    format: date-time
+                    description: Hạn UTC tương ứng với claim exp
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+        '403':
+          $ref: '#/components/responses/FactoryDenied'
+        '413':
+          $ref: '#/components/responses/InvalidRequest'
+        '415':
+          $ref: '#/components/responses/InvalidRequest'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/IssueUnavailable'
+components:
+  securitySchemes:
+    centralBearer:
+      type: http
+      scheme: bearer
+      description: Adapter IAM xác thực token phiên Central
+    centralSession:
+      type: apiKey
+      in: cookie
+      name: tmc_session
+      description: Tên cookie đề xuất nếu Central dùng phiên cookie
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        const: no-store
+  schemas:
+    IssueError:
+      type: object
+      additionalProperties: false
+      required: [reason_code]
+      properties:
+        reason_code:
+          type: string
+          enum: [AUTH_REQUIRED, FACTORY_ACCESS_DENIED, INVALID_QR_REQUEST, QR_ISSUE_UNAVAILABLE]
+  responses:
+    AuthRequired:
+      description: Cần phiên hợp lệ
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/IssueError'
+          example: { reason_code: AUTH_REQUIRED }
+    FactoryDenied:
+      description: Nhân viên không có quyền tại nhà máy yêu cầu
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/IssueError'
+          example: { reason_code: FACTORY_ACCESS_DENIED }
+    InvalidRequest:
+      description: Payload hoặc kiểu nội dung không hợp lệ
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/IssueError'
+          example: { reason_code: INVALID_QR_REQUEST }
+    IssueUnavailable:
+      description: Central chưa thể cấp QR
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/IssueError'
+          example: { reason_code: QR_ISSUE_UNAVAILABLE }

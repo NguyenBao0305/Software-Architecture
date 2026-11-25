@@ -76,6 +76,8 @@ Tên thư mục/file dưới đây là **đích bàn giao đề xuất**, chưa 
 
 ### TV4 - QR động, chống replay và đặc tả hành vi
 
+**Bàn giao TV4:** API cấp QR, verifier, migration, hợp đồng, kết quả kiểm thử và audit đã có ở [báo cáo M2](BAO-CAO-M2.md). Giữ các ô dưới đây để nhóm xác nhận sau kiểm chéo và tích hợp.
+
 **Đọc lại:** báo cáo 2.3.5-2.3.6, UC03/UC05/UC11, Hình A2-A6/A9; hướng dẫn mục 4.2-4.4.
 
 - [ ] **TV4-01 - Thiết kế thay đổi QR:** lập threat model ngắn: giả mạo, ảnh chụp, replay, dùng trước chủ mã, offline/revocation; chọn token 30 giây cho demo và ghi đánh đổi. Soạn ADR-0007 cùng TV3; chỉ rõ thay phần nào của ADR-0003.

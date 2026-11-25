@@ -1,0 +1,20 @@
+{
+  "name": "tmc-m2",
+  "private": true,
+  "workspaces": [
+    "packages/qr"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p packages/qr/tsconfig.json",
+    "test": "npm run test:qr",
+    "test:qr": "npm run build && node --test tests/qr/qr.test.mjs",
+    "test:qr:db": "npm run build && node --test tests/qr/qr-postgres.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3"
+  }
+}
