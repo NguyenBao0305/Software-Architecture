@@ -17,8 +17,9 @@ Khi có khác biệt về thiết kế tích hợp, đối chiếu báo cáo Pha
 1. [Đề Assignment M2](SA_CC_hk261_Assignment_M2.pdf).
 2. [Hướng dẫn thực hiện M2](docs/m2/HUONG-DAN-M2.md): phần kế thừa M1, hai vấn đề mới, phạm vi code, kiến trúc, SOLID, kiểm thử và dàn ý báo cáo.
 3. [Phân công M2 cho 5 thành viên](docs/m2/PHAN-CONG-M2.md): đầu việc, sản phẩm bàn giao, người kiểm chéo và lịch làm đề xuất.
+4. [Báo cáo M2](docs/m2/BAO-CAO-M2.md): đã có phần thiết kế kiến trúc và đồng bộ của TV2.
 
-Hai file M2 hiện tại là kế hoạch, chưa phải kết quả lập trình hoặc kiểm thử. Khi bắt đầu viết báo cáo, gom nội dung vào một file `docs/m2/BAO-CAO-M2.md`; hướng dẫn chạy code/demo cập nhật tại README này.
+Nhóm viết các phần M2 trong cùng file báo cáo. Cập nhật cách chạy code và demo tại README khi có hiện thực.
 
 ## Vai trò kế thừa từ M1
 
@@ -36,4 +37,4 @@ Phân công M2 dùng các vai trò này; tên thành viên được ghép theo p
 
 Nguồn LaTeX phần TV1 giữ cục bộ trong `report-tv1/`; bản xuất và PDF riêng TV1 nằm trong `output/`. Hai thư mục này cùng `tmp/` được bỏ qua bởi `.gitignore`. Báo cáo Phase 1 ở thư mục gốc là bản dùng chung trên Git. Nguồn báo cáo tổng hợp, tài nguyên hình và sơ đồ của nhóm được giữ trong các thư mục làm báo cáo của workspace.
 
-Trong `docs/` hiện chỉ giữ yêu cầu M1 và hai file chuẩn bị M2. Các bản nháp kiến trúc/use case cũ đã được thay bằng báo cáo Phase 1; ghi chú review và bản sao Markdown tạm đã được dọn.
+Trong `docs/` có yêu cầu M1, hai file chuẩn bị M2 và báo cáo M2 đang biên soạn. Báo cáo Phase 1 là tài liệu tham chiếu cho kiến trúc và use case của M1.
