@@ -532,6 +532,12 @@ Phần này ghi đóng góp và cấu hình kiểm chứng riêng của TV1. Mô
   - [`packages/attendance/src/vn-time.ts`](../../packages/attendance/src/vn-time.ts): Tính `vn_period` (`YYYY-MM`) theo `Asia/Ho_Chi_Minh (UTC+07:00)`.
   - [`packages/attendance/src/sqlite-adapter.ts`](../../packages/attendance/src/sqlite-adapter.ts): Adapter SQLite bền vững (`WAL`, `synchronous=FULL`, `foreign_keys=ON`) dùng chạy kiểm thử thật trên đĩa.
 
+### 7.3. Giao diện, adapter cổng và luồng tương thích của TV5
+
+TV5 đóng góp ứng dụng [Portal Vue](../../apps/portal/), [Kiosk Vue](../../apps/kiosk/), [cổng xoay mô phỏng](../../apps/turnstile-simulator/) và [API mẫu](../../apps/dev-mock-api/). Portal trình bày QR, thời hạn và lịch sử. Kiosk nhận dữ liệu từ đầu đọc dạng bàn phím, giữ định danh lượt khi gửi lại và hiển thị riêng trạng thái công, cổng và đồng bộ. Ảnh minh chứng có các tình huống [QR đang hiệu lực](assets/tv5/portal-qr.jpg), [quét thành công](assets/tv5/kiosk-thanh-cong.jpg), [mất WAN](assets/tv5/kiosk-mat-wan.jpg) và [cổng chưa xác nhận](assets/tv5/kiosk-cong-chua-xac-nhan.jpg).
+
+[Gói `gate`](../../packages/gate/) cung cấp port, adapter HTTP và bộ xử lý kết quả cổng. [Gói `agent-wiring`](../../packages/agent-wiring/) nối verifier TV4 với các port dùng tại Agent trong hướng triển khai TypeScript. Bộ [test tương thích](../../tests/cross-team/) kiểm giao điểm giữa lõi chấm công TV1, QR TV4 và cổng TV5 trong môi trường test. Các bài thử này tách khỏi smoke test HTTP của demo React/Spring Boot và có đầu vào, cách chạy riêng trong README.
+
 ## 8. Kiểm thử và đánh giá
 
 Các dòng dưới đây mô tả tiêu chí nghiệm thu đầy đủ. Kết quả đã thu cho bản demo nằm dưới bảng. Các ca còn lại cần chạy với hai Agent và DB riêng, seed trạm IN/OUT, tài khoản giả lập, simulator cổng, đồng hồ kiểm thử và điểm gây lỗi trước/sau commit. Ghi lại cấu hình, phiên bản, ID giao dịch và số bản ghi cho mỗi lần chạy. [Hướng dẫn M2, mục 7](HUONG-DAN-M2.md#7-kế-hoạch-kiểm-thử-và-bằng-chứng).
@@ -577,6 +583,10 @@ Chưa chạy tải chuẩn 30 phút, fault injection trước/sau từng transac
 | **T09** | Lỗi Outbox trước commit; giữ tiến trình ở trạng thái `DISPATCHING` thực tế khi quét ngược chiều & phục hồi sau restart; `PENDING` chưa hết hạn khi restart | Lỗi trước commit rollback sạch cả 7 bảng (0 hàng); trạng thái `DISPATCHING` thực tế ở cả 3 bảng chặn cổng ngược chiều (`BD-OUT-01`); `recover()` chuyển `DISPATCHING` → `UNKNOWN` và `PENDING` chưa hết hạn → `FAILED`. | Dừng tiến trình OS đột ngột giữa HTTP & DB (phần `PENDING` chưa hết hạn dùng fixture cập nhật DB trước khi gọi `recover()`). | **PASS** (phạm vi lõi) |
 | **T20** | Đồng hồ không tin cậy & lỗi đọc registry DB | Cả hai trả `503` (`CLOCK_UNTRUSTED` / `DB_UNAVAILABLE`), `gateCalls=0`, không tạo công mới. | DB PostgreSQL mất kết nối giữa chừng. | **PASS** (phạm vi lõi) |
 | **T22** | Biên `23:59:59.999` vs `00:00:00.000+07:00` & RBAC fail-closed trên 2 entry point | Phân kỳ đúng `2026-11` / `2026-12`; `SYSTEM_ADMIN`, `SECURITY_GUARD`, `EXECUTIVE`, `SUPERVISOR` rỗng dept và `employeeId` rỗng đều bị chặn. | Đồng bộ trễ lên Central sau nửa đêm (TV2). | **PASS** (phạm vi lõi) |
+
+### 8.3. Kiểm tra sau khi ghép TV1, TV4 và TV5
+
+Trên nhánh `integration/m2`, chạy `npm run test:all` bằng Node.js 22.18.0. Kết quả gồm **9 test lõi TV1**, **19 test và test con QR TV4**, **95 test Vitest của TV5 và tương thích liên mô-đun** đều đạt. Ba nhóm test tương thích dùng mô-đun TV1–TV4–TV5 đã ghép trong cùng repository, với SQLite hoặc dịch vụ HTTP mô phỏng theo từng ca. Bộ chạy này không bao gồm `test:qr:db` hoặc smoke test của Java.
 
 ## 9. Reflection Report
 

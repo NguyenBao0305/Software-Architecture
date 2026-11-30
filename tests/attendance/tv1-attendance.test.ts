@@ -681,7 +681,6 @@ describe('TV1 Attendance Core & Query Tests (T01, T05-T09, T20, T22)', () => {
 
     const uncommittedTx = store
       .runInTransaction(async (tx) => {
-        await store.attemptRepo?.toString;
         await store.save(tx, {
           attemptId: 'att-uncommitted',
           stationId: 'LA-IN-01',
@@ -830,7 +829,8 @@ describe('TV1 Attendance Core & Query Tests (T01, T05-T09, T20, T22)', () => {
         ),
       ForbiddenScopeError
     );
-    for (const role of ['SYSTEM_ADMIN', 'SECURITY_GUARD', 'EXECUTIVE', 'UNKNOWN_ROLE' as ActorRole]) {
+    const forbiddenRoles: ActorRole[] = ['SYSTEM_ADMIN', 'SECURITY_GUARD', 'EXECUTIVE', 'UNKNOWN_ROLE' as ActorRole];
+    for (const role of forbiddenRoles) {
       await assert.rejects(
         () =>
           queryService.getMyAttendance(

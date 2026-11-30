@@ -1,0 +1,9 @@
+{
+  "name": "@tmc/dev-mock-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/server.ts" },
+  "scripts": { "start": "node src/main.ts" },
+  "dependencies": { "@tmc/contracts": "1.0.0", "@tmc/gate": "1.0.0" }
+}

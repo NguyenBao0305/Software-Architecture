@@ -264,11 +264,11 @@ export class SqliteAttendanceStore
         .get(arg1) as Record<string, string> | undefined;
       if (!row) return null;
       return {
-        stationId: row.station_id,
-        factoryId: row.factory_id,
+        stationId: row.station_id!,
+        factoryId: row.factory_id!,
         direction: row.direction as 'IN' | 'OUT',
-        controllerId: row.controller_id,
-        agentId: row.agent_id,
+        controllerId: row.controller_id!,
+        agentId: row.agent_id!,
         status: row.status as 'ACTIVE' | 'DISABLED' | 'MAINTENANCE',
       };
     }
@@ -289,10 +289,10 @@ export class SqliteAttendanceStore
       .get(arg2!) as Record<string, string> | undefined;
     if (!row) return null;
     return {
-      employeeId: row.employee_id,
-      displayName: row.display_name,
-      departmentId: row.department_id,
-      homeFactoryId: row.home_factory_id,
+      employeeId: row.employee_id!,
+      displayName: row.display_name!,
+      departmentId: row.department_id!,
+      homeFactoryId: row.home_factory_id!,
       employmentStatus: row.employment_status as
         | 'ACTIVE'
         | 'INACTIVE'
@@ -333,9 +333,9 @@ export class SqliteAttendanceStore
       payloadHash: row.payload_hash!,
       factoryId: row.factory_id!,
       direction: row.direction as 'IN' | 'OUT',
-      employeeId: row.employee_id,
-      qrIssuer: row.qr_issuer,
-      qrJti: row.qr_jti,
+      employeeId: row.employee_id ?? null,
+      qrIssuer: row.qr_issuer ?? null,
+      qrJti: row.qr_jti ?? null,
       decision: row.decision as AccessAttempt['decision'],
       reasonCode: row.reason_code as AccessAttempt['reasonCode'],
       occurredAt: row.occurred_at!,
@@ -353,9 +353,9 @@ export class SqliteAttendanceStore
       direction: r.direction as 'IN' | 'OUT',
       status: r.status as Exclude<GateStatus, 'NOT_APPLICABLE'>,
       expiresAt: r.expires_at!,
-      dispatchedAt: r.dispatched_at,
-      resolvedAt: r.resolved_at,
-      errorCode: r.error_code,
+      dispatchedAt: r.dispatched_at ?? null,
+      resolvedAt: r.resolved_at ?? null,
+      errorCode: r.error_code ?? null,
     };
   }
 
@@ -538,19 +538,19 @@ export class SqliteAttendanceStore
         .all(...params, filter.limit, offset) as Array<Record<string, string>>;
 
       const items: AttendanceHistoryItem[] = rows.map((r) => ({
-        event_id: r.event_id,
-        employee_id: r.employee_id,
-        factory_id: r.factory_id,
-        station_id: r.station_id,
+        event_id: r.event_id!,
+        employee_id: r.employee_id!,
+        factory_id: r.factory_id!,
+        station_id: r.station_id!,
         direction: r.direction as 'IN' | 'OUT',
-        occurred_at: r.occurred_at,
-        occurred_at_vn: toVnIsoString(r.occurred_at),
-        vn_period: r.vn_period,
+        occurred_at: r.occurred_at!,
+        occurred_at_vn: toVnIsoString(r.occurred_at!),
+        vn_period: r.vn_period!,
         source: r.source as 'SCAN_ACCEPTED' | 'MANUAL_APPROVED',
         mode: r.mode as 'ONLINE' | 'OFFLINE',
         gate_status: r.gate_status as GateStatus,
         sync_status: r.sync_status as 'PENDING' | 'SYNCED',
-        exception_flags: JSON.parse(r.exception_flags) as string[],
+        exception_flags: JSON.parse(r.exception_flags!) as string[],
       }));
 
       return { items, total: countRow.cnt };
@@ -572,9 +572,9 @@ export class SqliteAttendanceStore
       employeeId: row.employee_id!,
       factoryId: row.factory_id!,
       lastDirection: row.last_direction as 'IN' | 'OUT' | null,
-      lastOccurredAt: row.last_occurred_at,
-      lastEventId: row.last_event_id,
-      lastCommandId: row.last_command_id,
+      lastOccurredAt: row.last_occurred_at ?? null,
+      lastEventId: row.last_event_id ?? null,
+      lastCommandId: row.last_command_id ?? null,
       lastCommandStatus: row.last_command_status as GateStatus | null,
     };
   }

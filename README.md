@@ -42,15 +42,17 @@ Demo có hai nhân viên, bốn trạm vào/ra và cổng mô phỏng. Xác th�
 
 ## Kiểm thử các mô-đun thành viên
 
-Từ thư mục gốc, dùng Node.js 22.18 trở lên và npm. Bộ test TV1 dùng SQLite cục bộ. Bộ test TV4 build và chạy mô-đun QR TypeScript. [Đặc tả QR](contracts/qr/issue.openapi.yaml) · [Kết quả kiểm thử](docs/m2/BAO-CAO-M2.md).
+Từ thư mục gốc, dùng Node.js 22.18 trở lên và npm. Bộ test TV1 dùng SQLite cục bộ. TV4 cung cấp mô-đun QR TypeScript. TV5 cung cấp Portal/Kiosk Vue, API mẫu, simulator và các test tương thích TV1–TV4–TV5. Demo React/Spring Boot ở phần đầu dùng `frontend/`, `backend/` và [hướng dẫn Compose](docs/m2/CHAY-VA-DEMO.md). [Đặc tả QR](contracts/qr/issue.openapi.yaml) · [Kết quả kiểm thử](docs/m2/BAO-CAO-M2.md).
 
 ```powershell
 npm ci
-npm run test:tv1
-npm run test:qr
+npm run test:all
+npm run build:ui
 ```
 
 Có thể đặt `TMC_QR_TEST_DATABASE_URL` trỏ tới PostgreSQL thử nghiệm và chạy `npm run test:qr:db`. User của DB cần quyền tạo schema để bộ test dựng dữ liệu riêng.
+
+Để mở UI Vue với API mẫu và cổng mô phỏng, dừng demo React trước rồi chạy `npm run dev:ui-demo`. Hai portal cùng dùng cổng `5173`.
 
 ## Tìm mã nguồn và tài liệu
 
