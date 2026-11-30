@@ -6,7 +6,7 @@
 
 ## 1. Quy ước thành viên và cách chia việc
 
-Giữ **TV1-TV5 theo vai trò M1 được tóm tắt ở [README](../../README.md)** để người đã làm phần nào tiếp tục dùng kiến thức phần đó. Báo cáo Phase 1 có danh sách dưới đây nhưng không ánh xạ từng tên vào TV1-TV5; vì vậy không suy đoán thứ tự tên là thứ tự vai trò.
+Phân công M2 kế thừa vai trò TV1–TV5 của M1 theo bảng công việc bên dưới. Ghép tên với vai trò theo phân công thực tế của nhóm. Danh sách trên bìa báo cáo Phase 1 dùng để tra cứu tên và MSSV.
 
 | Thành viên theo bìa báo cáo | MSSV |
 | --- | --- |
@@ -30,7 +30,7 @@ Khi giao việc, nhóm ghi tên tương ứng vào issue của từng TV. Mỗi 
 
 ## 2. Công việc chi tiết từng người
 
-Tên thư mục/file dưới đây là **đích bàn giao đề xuất**, chưa phải các file đã được tạo. Có thể đổi layout khi khởi tạo code nhưng phải cập nhật chủ sở hữu và tài liệu cùng lúc. Nội dung báo cáo của cả nhóm được gom vào **một file `docs/m2/BAO-CAO-M2.md`** khi bắt đầu viết; README chứa cách chạy/demo, nguồn sơ đồ và kết quả đo nằm cùng tài nguyên kiểm thử. Mỗi người phụ trách các mục trong báo cáo chung, không tạo thêm Markdown riêng cho từng phần.
+Tên thư mục trong bảng mô tả đích bàn giao đề xuất. Xem [README](../../README.md) để biết vị trí mã nguồn hiện tại. Các phần của nhóm dùng chung [báo cáo M2](BAO-CAO-M2.md) và [hướng dẫn chạy/demo](CHAY-VA-DEMO.md). Nguồn sơ đồ và kết quả đo nằm cùng tài nguyên kiểm thử.
 
 ### TV1 - Yêu cầu, nghiệp vụ chấm công và tổng hợp báo cáo
 
@@ -56,7 +56,7 @@ Tên thư mục/file dưới đây là **đích bàn giao đề xuất**, chưa 
 - [ ] **TV2-04 - Policy và offline:** phát snapshot có chữ ký/thời hạn cho hai nhà máy, đồng bộ public keys và dữ liệu quyền cần thiết; Agent chuyển ONLINE/LOCAL/HALTED theo điều kiện. Không gia hạn snapshot cũ khi tải lại.
 - [ ] **TV2-05 - Infra và test:** cấu hình khởi động Central + hai Agent/DB + simulator + IdP cùng TV3; persistent volumes, seed và thao tác ngắt WAN/restart có kiểm soát. Phụ trách T09-T12, T14-T17, T22; cập nhật hướng dẫn chạy và ADR-0008 cùng TV3.
 
-**Bàn giao đề xuất:** `apps/central-api/`, `apps/gate-agent/`, `packages/sync/`, `infra/`, `contracts/sync/`; phần kiến trúc và đồng bộ trong báo cáo M2, nguồn sơ đồ; cách dựng môi trường trong README.
+**Bàn giao đề xuất:** `apps/central-api/`, `apps/gate-agent/`, `packages/sync/`, `infra/`, `contracts/sync/`; phần kiến trúc và đồng bộ trong báo cáo M2, nguồn sơ đồ, [cách dựng môi trường demo](CHAY-VA-DEMO.md).
 
 **Hoàn thành khi:** ngắt kết nối, tạo công hợp lệ cục bộ, restart rồi nối lại vẫn đồng bộ một lần về mặt dữ liệu; ACK bị mất không tạo công trùng; dữ liệu cũ không làm cổng mở lại. Có sơ đồ thể hiện đúng tiến trình, DB và kênh chạy thực tế.
 
@@ -98,7 +98,7 @@ Tên thư mục/file dưới đây là **đích bàn giao đề xuất**, chưa 
 - [ ] **TV5-04 - Gate simulator/adapter:** chế độ executed, accepted-only, rejected, delayed/timeout, executed-but-response-lost; capability tra cứu bật/tắt được để test. Phối hợp TV3 giữ cùng nghĩa trạng thái qua port; phối hợp TV1 để dispatch sau commit.
 - [ ] **TV5-05 - Tích hợp/demo:** chạy T10, T13-T14, T16, T23 với chủ backend; ghi ảnh/video nếu nhóm dùng cho báo cáo. Viết hướng dẫn UI, cách gây lỗi simulator và kịch bản demo.
 
-**Bàn giao đề xuất:** `apps/portal/`, `apps/kiosk/`, `apps/turnstile-simulator/`, adapter cổng; hướng dẫn UI/demo trong README, phần minh chứng giao diện trong báo cáo M2 và ảnh sau khi chạy thật.
+**Bàn giao đề xuất:** `apps/portal/`, `apps/kiosk/`, `apps/turnstile-simulator/`, adapter cổng; [kịch bản sử dụng giao diện](CHAY-VA-DEMO.md#3-trình-tự-demo-trên-giao-diện) và minh chứng trong báo cáo M2.
 
 **Hoàn thành khi:** người khác đăng nhập, lấy QR, quét và thấy công qua API thật; mất mạng hiển thị đúng; retry không bị gán token mới; simulator chứng minh được cổng UNKNOWN mà công vẫn được giữ. Không cần chờ đầy đủ HR/reporting/admin mới ghép P0.
 
@@ -183,10 +183,10 @@ Ghi cố định test hook/cách tạo lỗi để người khác tái lập; ho
 - Mỗi việc có issue với chủ, phần phụ thuộc, tiêu chí hoàn thành, ca test và PR. Có thể dùng nhánh `feat/m2-attendance`, `feat/m2-sync`, `feat/m2-iam-audit`, `feat/m2-dynamic-qr`, `feat/m2-ui-gate`.
 - Merge từng phần chạy được vào nhánh tích hợp chung từ sớm; không đợi mỗi người hoàn thành toàn bộ mới ghép. Người đổi contract chịu trách nhiệm sửa tài liệu và báo các bên đang dùng.
 - Schema core do TV1 điều phối, schema sync do TV2, schema QR/replay do TV4, audit/IAM do TV3. Mọi migration dùng cùng công cụ và thứ tự chung; không có hai người sửa cùng migration đã được dùng.
-- Mỗi người gửi kèm phần mô tả thay đổi, cách chạy, test thực tế và giới hạn. Các lệnh build/test trong README chỉ được chốt sau khi đã chạy được.
+- Mỗi người gửi kèm phần mô tả thay đổi, cách chạy, test thực tế và giới hạn. Cập nhật lệnh build/test vào [hướng dẫn chạy và demo](CHAY-VA-DEMO.md) sau khi kiểm chứng.
 - Xong một việc nghĩa là code đã tích hợp, test liên quan chạy được, lỗi quan trọng được xử lý, tài liệu khớp và người rà soát chạy lại. Không tính chỉ có giao diện mẫu, sơ đồ hoặc code chưa nối DB là xong luồng chính.
 - Không lưu private key thật, mật khẩu hoặc token trong GitHub/log. Dùng cấu hình mẫu, khóa demo tạo cục bộ và dữ liệu nhân viên giả lập.
-- Trước khi nộp, giữ một commit/tag xác định; báo cáo có GitHub URL và người khác dựng được theo README. Người nộp kiểm thông báo LMS về deadline/định dạng, không coi lịch 10 ngày này là lịch chính thức.
+- Trước khi nộp, giữ một commit/tag xác định. Báo cáo có GitHub URL và người khác dựng được theo [hướng dẫn chạy và demo](CHAY-VA-DEMO.md). Kiểm tra hạn nộp và định dạng theo thông báo trên LMS.
 
 ### Mẫu issue dùng ngay
 

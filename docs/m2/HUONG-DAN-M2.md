@@ -13,7 +13,7 @@
 | [Đề M2](../../SA_CC_hk261_Assignment_M2.pdf) | Trang 2: Issues Encountered; trang 3: Tasks và Submission | Nguồn chi phối yêu cầu M2. |
 | [Đề M1](../../SA_CC_hk261_Assignment_M1.pdf) | Trang 1-3 | Xác định bối cảnh và các yêu cầu được giữ lại. |
 | [Báo cáo Phase 1 của nhóm](../../Report_Phase1_KTPM%20%281%29.pdf) | Chương 2-7, đặc biệt 2.3, 4.2-4.5, 5.1-5.6, 7.5-7.6 | Baseline thiết kế thực tế của nhóm; ưu tiên hơn tài liệu yêu cầu TV1 khi có khác biệt về thiết kế tích hợp. |
-| [Mục lục dự án](../../README.md), [yêu cầu TV1](../requirements.md) | Vai trò TV1-TV5 kế thừa M1; mã FR/NFR/UC và quy ước | Giữ liên kết công việc và mã truy vết, kiểm tra lại với báo cáo Phase 1 trước khi dùng. |
+| [Tổng quan dự án](../../README.md), [yêu cầu TV1](../requirements.md) | Kiến trúc và mã FR/NFR/UC, quy ước | Giữ liên kết công việc và mã truy vết, kiểm tra lại với báo cáo Phase 1 trước khi dùng. |
 
 **Cách ghi số trang:** báo cáo có 62 trang PDF; trang nội dung in trên báo cáo lệch 3 trang so với vị trí PDF. Ví dụ mục 5.1 ở trang báo cáo 21 = trang PDF 24; mục 7.6 ở trang báo cáo 45 = trang PDF 48. Các mục bên dưới tham chiếu theo số mục để tránh nhầm.
 
@@ -52,7 +52,7 @@
 | Policy offline tối đa 4 giờ từ lúc cấp | Giữ như giới hạn của dữ liệu quyền tại Agent | Token QR và policy có hạn riêng; policy còn hạn không làm QR hết hạn trở nên hợp lệ. |
 | Request idempotency và chống quét lặp cùng chiều trong 10 giây | Giữ, bổ sung chống phát lại token | Phân biệt request retry, lặp nghiệp vụ và replay QR. |
 | Transactional Outbox tại Agent; Inbox và ACK sau commit tại Central | Đưa vào code của luồng chính | Phát lại thông điệp không tạo công trùng, không mở lại cổng. |
-| Vue 3 + TypeScript + Vite; NestJS/Express; PostgreSQL 16 | Dùng làm phương án xuất phát vì báo cáo 5.1 đã đề xuất | Khóa phiên bản thực tế và giải thích nếu đổi; không coi công nghệ đề xuất là code đã có. |
+| Vue 3 + TypeScript + Vite; NestJS/Express; PostgreSQL 16 | M2 chọn React + Vite, Java 21 / Spring Boot và PostgreSQL 16 cho Compose | Cùng các ranh giới Portal/Kiosk, Central và Agent. Chi tiết thay đổi và phạm vi demo nằm trong báo cáo M2. |
 | OIDC/Keycloak; thiết bị qua HTTPS mTLS | Giữ trong thiết kế; làm rõ mức hiện thực demo | Tách tài khoản người dùng khỏi danh tính kiosk/Agent. Thiếu mTLS trong demo phải ghi là giới hạn. |
 | Kỳ giờ Việt Nam, HR tiếp nhận đủ, không chốt đủ từ HTTP 2xx | Giữ trong thiết kế toàn hệ thống | Code HR đầy đủ là phần mở rộng; không tuyên bố luồng demo tối thiểu đã đáp ứng toàn bộ tích hợp HR. |
 
@@ -255,7 +255,7 @@ Kết luận: PASS / FAIL / NOT RUN / BLOCKED, nguyên nhân và giới hạn
 
 ## 8. Dàn ý báo cáo M2
 
-Khi bắt đầu biên soạn, dùng **một file `docs/m2/BAO-CAO-M2.md`** để gom yêu cầu thay đổi, kiến trúc, API/dữ liệu, ADR, SOLID, kiểm thử và reflection. Hai file hướng dẫn/phân công hiện tại phục vụ quản lý công việc; hướng dẫn chạy code đặt trong README. Nguồn sơ đồ và bằng chứng thử nghiệm lưu cùng tài nguyên tương ứng, không tạo thêm Markdown riêng cho từng mô-đun hoặc từng ca kiểm thử.
+Gom yêu cầu thay đổi, kiến trúc, API/dữ liệu, ADR, SOLID, kiểm thử và reflection vào [báo cáo M2](BAO-CAO-M2.md). Lệnh khởi động và kịch bản trình bày có trong [hướng dẫn chạy và demo](CHAY-VA-DEMO.md). Nguồn sơ đồ và bằng chứng thử nghiệm lưu cùng tài nguyên tương ứng.
 
 | Phần | Nội dung cần viết | Cơ sở M1 / đầu vào mới |
 | --- | --- | --- |
@@ -284,7 +284,7 @@ Khi bắt đầu biên soạn, dùng **một file `docs/m2/BAO-CAO-M2.md`** đ�
 - [ ] Tách trạng thái công/cổng/sync; không mở lại cổng khi phát lại dữ liệu.
 - [ ] Kết quả tải có ranh giới đo, số lượt vượt 2 giây và môi trường; không sửa tiêu chí để báo đạt.
 - [ ] Có minh chứng cho từng SOLID và Reflection Report dựa trên việc thật.
-- [ ] Báo cáo chứa GitHub URL; người khác chạy lại được bằng README và cấu hình mẫu.
+- [ ] Báo cáo chứa GitHub URL và người khác chạy lại được theo [hướng dẫn chạy và demo](CHAY-VA-DEMO.md) cùng cấu hình mẫu.
 - [ ] Có phân công/đóng góp thực tế; nêu giới hạn và test chưa chạy; kiểm tra deadline/hình thức nộp trên LMS.
 
 ## 10. Tài liệu nghiên cứu kỹ thuật

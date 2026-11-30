@@ -1,0 +1,114 @@
+name: tmc-m2
+
+x-db: &db
+  image: postgres:16
+  environment:
+    POSTGRES_DB: tmc
+    POSTGRES_USER: tmc
+    POSTGRES_PASSWORD: ${TMC_DB_PASSWORD:-tmc-local}
+  healthcheck:
+    test: [CMD-SHELL, pg_isready -U tmc -d tmc]
+    interval: 2s
+    timeout: 3s
+    retries: 20
+
+x-backend: &backend
+  image: tmc-m2-backend:local
+  build: ./backend
+
+x-agent-env: &agent-env
+  SPRING_PROFILES_ACTIVE: agent
+  TMC_DB_PASSWORD: ${TMC_DB_PASSWORD:-tmc-local}
+  TMC_CENTRAL_URL: http://central:8080
+  TMC_VERIFICATION_KEY: /keys/public/signing.pub
+  TMC_OPS_KEY: ${TMC_OPS_KEY:-demo-operator-local}
+  TMC_DEMO_CONTROLS: 'true'
+
+services:
+  keys:
+    <<: *backend
+    command: [keygen, /keys/private/signing.key, /keys/public/signing.pub]
+    volumes:
+      - key-private:/keys/private
+      - key-public:/keys/public
+    network_mode: none
+  central-db:
+    <<: *db
+    volumes: [central-data:/var/lib/postgresql/data]
+    networks: [central-lan]
+  bd-db:
+    <<: *db
+    volumes: [bd-data:/var/lib/postgresql/data]
+    networks: [bd-lan]
+  la-db:
+    <<: *db
+    volumes: [la-data:/var/lib/postgresql/data]
+    networks: [la-lan]
+  central:
+    <<: *backend
+    depends_on:
+      central-db: { condition: service_healthy }
+      keys: { condition: service_completed_successfully }
+    environment:
+      SPRING_PROFILES_ACTIVE: central
+      TMC_DB_URL: jdbc:postgresql://central-db:5432/tmc
+      TMC_DB_PASSWORD: ${TMC_DB_PASSWORD:-tmc-local}
+      TMC_SIGNING_KEY: /keys/private/signing.key
+      TMC_VERIFICATION_KEY: /keys/public/signing.pub
+      TMC_BD_AGENT_SECRET: ${TMC_BD_AGENT_SECRET:-demo-agent-bd-local}
+      TMC_LA_AGENT_SECRET: ${TMC_LA_AGENT_SECRET:-demo-agent-la-local}
+      TMC_DEMO_PASSWORD: ${TMC_DEMO_PASSWORD:-Demo-TMC-2026}
+      TMC_DEMO_CONTROLS: 'true'
+    volumes: [key-private:/keys/private:ro, key-public:/keys/public:ro]
+    networks: [central-lan, wan, web-gateway]
+    ports: ['127.0.0.1:8080:8080']
+  agent-bd:
+    <<: *backend
+    depends_on:
+      bd-db: { condition: service_healthy }
+      keys: { condition: service_completed_successfully }
+    environment:
+      <<: *agent-env
+      TMC_DB_URL: jdbc:postgresql://bd-db:5432/tmc
+      TMC_FACTORY: BD
+      TMC_AGENT_ID: BD-01
+      TMC_AGENT_SECRET: ${TMC_BD_AGENT_SECRET:-demo-agent-bd-local}
+      TMC_IN_KEY: ${TMC_BD_IN_KEY:-demo-bd-in-local}
+      TMC_OUT_KEY: ${TMC_BD_OUT_KEY:-demo-bd-out-local}
+    volumes: [key-public:/keys/public:ro]
+    networks: [bd-lan, wan, web-gateway]
+    ports: ['127.0.0.1:8081:8080']
+  agent-la:
+    <<: *backend
+    depends_on:
+      la-db: { condition: service_healthy }
+      keys: { condition: service_completed_successfully }
+    environment:
+      <<: *agent-env
+      TMC_DB_URL: jdbc:postgresql://la-db:5432/tmc
+      TMC_FACTORY: LA
+      TMC_AGENT_ID: LA-01
+      TMC_AGENT_SECRET: ${TMC_LA_AGENT_SECRET:-demo-agent-la-local}
+      TMC_IN_KEY: ${TMC_LA_IN_KEY:-demo-la-in-local}
+      TMC_OUT_KEY: ${TMC_LA_OUT_KEY:-demo-la-out-local}
+    volumes: [key-public:/keys/public:ro]
+    networks: [la-lan, wan, web-gateway]
+    ports: ['127.0.0.1:8082:8080']
+  frontend:
+    build: ./frontend
+    depends_on: [central, agent-bd, agent-la]
+    networks: [web-gateway]
+    ports: ['127.0.0.1:5173:80']
+
+volumes:
+  key-private:
+  key-public:
+  central-data:
+  bd-data:
+  la-data:
+networks:
+  central-lan:
+  bd-lan:
+  la-lan:
+  wan:
+  web-gateway:
