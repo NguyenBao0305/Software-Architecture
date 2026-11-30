@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS scan_attempt (
     event_id uuid,
     PRIMARY KEY (station_id, request_id)
 );
+ALTER TABLE scan_attempt ADD COLUMN IF NOT EXISTS blocking_command_id uuid;
 CREATE TABLE IF NOT EXISTS local_attendance (
     event_id uuid PRIMARY KEY,
     employee_ref text NOT NULL,

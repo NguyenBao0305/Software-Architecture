@@ -22,6 +22,7 @@
     "build:ui": "npm run build -w @tmc/portal && npm run build -w @tmc/kiosk",
     "test:all": "node scripts/test-all.mjs",
     "test:tv1": "node --test tests/attendance/*.test.ts",
+    "test:tv3": "node --test tests/core/*.test.ts tests/security/*.test.ts tests/performance/*.test.ts",
     "build:qr": "tsc -p packages/qr/tsconfig.json",
     "test:qr": "npm run build:qr && node --test tests/qr/qr.test.mjs",
     "test:qr:db": "npm run build:qr && node --test tests/qr/qr-postgres.test.mjs"
@@ -29,6 +30,6 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "~5.9.3",
-    "vitest": "^3.2.4"
+    "vitest": "4.1.12"
   }
 }

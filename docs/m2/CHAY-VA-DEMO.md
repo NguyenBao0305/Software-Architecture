@@ -12,7 +12,7 @@ docker compose up --build -d
 docker compose ps -a
 ```
 
-Compose tạo ba DB PostgreSQL 16 với volume riêng. Dịch vụ `keys` sinh khóa ký cho lần chạy đầu và hoàn tất với mã `0`. Central giữ khóa ký riêng, còn Agent chỉ nhận khóa xác minh công khai. Các dịch vụ chính cần ở trạng thái `Up`. Có thể kiểm tra bằng các lệnh sau khi ứng dụng đã khởi động.
+Compose tạo ba DB PostgreSQL 16 và hai simulator HTTP với volume riêng. Mỗi simulator nằm trong LAN Docker của nhà máy tương ứng. Dịch vụ `keys` sinh khóa ký cho lần chạy đầu và hoàn tất với mã `0`. Central giữ khóa ký riêng, còn Agent chỉ nhận khóa xác minh công khai. Các dịch vụ chính cần ở trạng thái `Up`. Có thể kiểm tra bằng các lệnh sau khi ứng dụng đã khởi động.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8080/health
@@ -35,6 +35,16 @@ Mỗi URL `/health` trả `status: UP` khi kết nối DB đã hoạt động. T
 | --- | --- | --- | --- |
 | Bình Dương | `employee1` | `Demo-TMC-2026` | Bình Dương |
 | Long An | `employee2` | `Demo-TMC-2026` | Long An |
+
+Các tài khoản sau dùng cùng mật khẩu mẫu.
+
+| Tài khoản | Quyền trên portal |
+| --- | --- |
+| `hr.bd` | Chi tiết chấm công tại Bình Dương. |
+| `supervisor.bd` | Chi tiết chấm công bộ phận sản xuất tại Bình Dương. |
+| `guard.bd` | Nhật ký audit Bình Dương. |
+| `admin` | Checkpoint các Agent và nhật ký theo nhà máy. |
+| `executive` | Số lượt và ngoại lệ cổng tổng hợp theo nhà máy và chiều. |
 
 | Nhà máy | Trạm | Khóa trạm mẫu |
 | --- | --- | --- |
@@ -90,7 +100,7 @@ Kiosk hiển thị **Đã ghi công** và cổng **Chưa rõ · cần xác minh*
 Invoke-RestMethod $agent -Method Post -Headers $ops -ContentType 'application/json' -Body '{"gate_mode":"EXECUTED"}'
 ```
 
-Lệnh đưa simulator về chế độ thông thường chỉ áp dụng cho lệnh mới. Lượt trước giữ trạng thái `UNKNOWN` để bảo vệ kiểm tra.
+Lệnh đưa simulator về chế độ thông thường áp dụng cho lệnh mới. Tại kết quả lượt `UNKNOWN`, nhập khóa vận hành và bấm **Xác minh lệnh cổng**. Agent truy vấn theo `command_id` và đồng bộ kết quả nếu simulator xác nhận. Trong lúc chưa xác minh, lượt mới của cùng nhân viên ở cả hai chiều tại nhà máy sẽ yêu cầu hỗ trợ. Sau khi tải lại trang, chọn đúng trạm, nhập lại khóa trạm và bấm **Tra cứu lượt vừa gửi**. Trình duyệt giữ mã lượt trong phiên tab.
 
 ## 4. Kiểm tra tự động và dừng demo
 
@@ -100,12 +110,12 @@ Chạy smoke test với Python 3 trên **một bộ DB demo mới** sau khi cả
 python tests/smoke.py
 ```
 
-Bài thử kiểm tra phân quyền, ghi thành công khi ngắt đồng bộ, dùng lại QR, mất ACK, xử lý đồng thời tại hai trạm, đồng bộ và lỗi cổng. Kiểm thử giao thức Java có thể chạy riêng bằng `mvn -f backend/pom.xml verify`. Build giao diện bằng `npm --prefix frontend ci` rồi `npm --prefix frontend run build`. Các lệnh build trực tiếp cần Java 21, Maven và Node.js 22 phiên bản 22.12 trở lên.
+Bài thử kiểm phiên đăng nhập/đăng xuất, quyền theo nhà máy, audit, ghi thành công khi ngắt đồng bộ, dùng lại QR, mất ACK, hai trạm quét đồng thời, trạng thái cổng và tra cứu cổng. Kiểm thử giao thức Java có thể chạy riêng bằng `mvn -f backend/pom.xml verify`. Build giao diện bằng `npm --prefix frontend ci` rồi `npm --prefix frontend run build`. Các lệnh build trực tiếp cần Java 21, Maven và Node.js 22.18 trở lên. Chạy `npm run test:all` từ thư mục gốc để xác minh các bài kiểm thử của nhóm.
 
 Nếu Central và hai Agent đã chạy trực tiếp trên `8080–8082`, có thể dùng `npm --prefix frontend run dev` để chạy giao diện qua Vite thay cho frontend của Compose.
 
 ```powershell
-docker compose logs --tail=60 central agent-bd agent-la frontend
+docker compose logs --tail=60 central agent-bd agent-la gate-bd gate-la frontend
 docker compose down
 ```
 

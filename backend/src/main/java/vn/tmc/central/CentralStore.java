@@ -30,6 +30,7 @@ import vn.tmc.shared.Wire;
 class CentralStore implements ApplicationRunner {
     record Agent(String id, String factory, int epoch, long lastSeq, String digest) {}
     record Employee(String id, String name, List<String> factories) {}
+    record Account(String id, String name, List<String> factories, String role) {}
     record QrToken(String token, Instant expires_at) {}
     record Attendance(UUID event_id, String factory_id, String station_id, String direction, Instant occurred_at,
                       String gate_status) {}
@@ -71,6 +72,13 @@ class CentralStore implements ApplicationRunner {
         seedEmployee("EMP-DEMO-01", "Nhân viên demo Bình Dương", "employee1", "BD");
         seedEmployee("EMP-DEMO-02", "Nhân viên demo Long An", "employee2", "LA");
         seedUser("admin", null, "ADMIN");
+        seedStaff("hr.bd", "HR", "BD", "");
+        seedStaff("supervisor.bd", "SUPERVISOR", "BD", "PRODUCTION");
+        seedStaff("guard.bd", "SECURITY_GUARD", "BD", "");
+        seedStaff("executive", "EXECUTIVE", "BD", "");
+        seedStaff("executive", "EXECUTIVE", "LA", "");
+        db.update("INSERT INTO employee(employee_ref,display_name,active) VALUES ('EMP-DEMO-03','Nhân viên ngừng việc',false) ON CONFLICT DO NOTHING");
+        seedUser("employee.inactive", "EMP-DEMO-03", "EMPLOYEE");
         seedAgent("BD-01", "BD", bdSecret);
         seedAgent("LA-01", "LA", laSecret);
     }
@@ -82,8 +90,15 @@ class CentralStore implements ApplicationRunner {
     }
 
     private void seedUser(String username, String id, String role) {
+        if (Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM portal_user WHERE username=?)", Boolean.class, username))) return;
         db.update("INSERT INTO portal_user(username,password_hash,employee_ref,role) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",
             username, passwords.encode(config.demoPassword()), id, role);
+    }
+
+    private void seedStaff(String username, String role, String factory, String department) {
+        seedUser(username, null, role);
+        db.update("INSERT INTO portal_scope(username,factory_id,department) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+            username, factory, department);
     }
 
     private void seedAgent(String id, String factory, String secret) {
@@ -113,6 +128,17 @@ class CentralStore implements ApplicationRunner {
             .orElseThrow(() -> new ApiError(403, "EMPLOYEE_INACTIVE"));
     }
 
+    Account account(String username) {
+        String role = db.queryForObject("SELECT role FROM portal_user WHERE username=?", String.class, username);
+        if ("EMPLOYEE".equals(role)) {
+            var employee = employee(username);
+            return new Account(employee.id(), employee.name(), employee.factories(), role);
+        }
+        var factories = db.queryForList("SELECT DISTINCT factory_id FROM portal_scope WHERE username=? ORDER BY factory_id",
+            String.class, username);
+        return new Account(username, username, factories, role);
+    }
+
     @Transactional
     public QrToken issue(String username, String factory) {
         Employee person = employee(username);
@@ -121,21 +147,33 @@ class CentralStore implements ApplicationRunner {
         long expires = now + config.qrTtlSeconds();
         String jti = UUID.randomUUID().toString();
         var claims = new SignedDocuments.Qr(SignedDocuments.ISSUER, person.id(), factory, jti, now, now, expires, 1);
-        SqlSupport.audit(db, username, "ISSUE_QR", "ISSUED", factory);
+        SqlSupport.scopedAudit(db, username, "ISSUE_QR", "ISSUED", jti, factory);
         return new QrToken(signed.sign(SignedDocuments.QR, claims, privateKey, publicKey), Instant.ofEpochSecond(expires));
     }
 
-    List<Attendance> attendance(String username, String month) {
+    List<Attendance> attendance(String username, String month, String employeeId, String factory) {
         Employee person = employee(username);
-        YearMonth period = month == null ? YearMonth.now(clock.withZone(TMC_ZONE)) : YearMonth.parse(month);
-        Instant start = period.atDay(1).atStartOfDay(TMC_ZONE).toInstant();
-        Instant end = period.plusMonths(1).atDay(1).atStartOfDay(TMC_ZONE).toInstant();
+        if ((employeeId != null && !person.id().equals(employeeId)) || (factory != null && !person.factories().contains(factory))) {
+            throw new ApiError(403, "FORBIDDEN_SCOPE");
+        }
+        var period = period(month);
         return db.query("""
-            SELECT * FROM attendance WHERE employee_ref=? AND occurred_at>=? AND occurred_at<?
+            SELECT * FROM attendance WHERE employee_ref=? AND occurred_at>=? AND occurred_at<? AND (?::text IS NULL OR factory_id=?)
             ORDER BY occurred_at DESC,event_id DESC LIMIT 200
             """, (rs, row) -> new Attendance(rs.getObject("event_id", UUID.class), rs.getString("factory_id"),
             rs.getString("station_id"), rs.getString("direction"), rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
-            rs.getString("gate_status")), person.id(), SqlSupport.utc(start), SqlSupport.utc(end));
+            rs.getString("gate_status")), person.id(), period.start(), period.end(), factory, factory);
+    }
+
+    record Period(OffsetDateTime start, OffsetDateTime end) {}
+
+    Period period(String month) {
+        try {
+            if (month != null && !month.matches("[1-9][0-9]{3}-(0[1-9]|1[0-2])")) throw new IllegalArgumentException();
+            YearMonth period = month == null ? YearMonth.now(clock.withZone(TMC_ZONE)) : YearMonth.parse(month);
+            return new Period(period.atDay(1).atStartOfDay(TMC_ZONE).toOffsetDateTime(),
+                period.plusMonths(1).atDay(1).atStartOfDay(TMC_ZONE).toOffsetDateTime());
+        } catch (IllegalArgumentException | java.time.DateTimeException invalid) { throw new ApiError(422, "INVALID_MONTH"); }
     }
 
     @Transactional

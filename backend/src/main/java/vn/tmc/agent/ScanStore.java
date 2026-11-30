@@ -20,7 +20,7 @@ import vn.tmc.shared.Wire;
 class ScanStore {
     record Station(String id, String direction, String secretDigest, boolean enabled) {}
     record Attempt(UUID request_id, String attendance, String gate, String sync, UUID event_id, String reason_code,
-                   Instant occurred_at) {}
+                   Instant occurred_at, UUID command_id) {}
     record Decision(UUID dispatch) {}
     private record Entry(String hash) {}
     private record Previous(String direction, Instant when) {}
@@ -81,58 +81,71 @@ class ScanStore {
         int redemption = db.update("INSERT INTO qr_redemption(issuer,jti,expires_at) VALUES (?,?,?) ON CONFLICT DO NOTHING",
             qr.iss(), UUID.fromString(qr.jti()), SqlSupport.utc(Instant.ofEpochSecond(qr.exp())));
         if (redemption == 0) return reject(station, requestId, hash, "REPLAY_DETECTED");
-        if (station.direction().equals(previous.direction()) && !now.isAfter(previous.when().plusSeconds(10))) {
-            saveAttempt(station, requestId, hash, "DUPLICATE_IGNORED", "REPEATED_DIRECTION", null);
+        var blocking = db.queryForList("""
+            SELECT g.command_id FROM local_attendance a JOIN gate_command g USING(event_id)
+            WHERE a.employee_ref=? AND g.status IN ('UNKNOWN','ACCEPTED','DISPATCHING','PENDING')
+            ORDER BY a.recorded_seq DESC LIMIT 1
+            """, UUID.class, qr.sub());
+        if (!blocking.isEmpty()) {
+            saveAttempt(station, requestId, hash, "SUPPORT_REQUIRED", "GATE_NEEDS_ASSISTANCE", null, blocking.getFirst());
+            return new Decision(null);
+        }
+        if (station.direction().equals(previous.direction()) && now.isBefore(previous.when().plusSeconds(10))) {
+            saveAttempt(station, requestId, hash, "DUPLICATE_IGNORED", "REPEATED_DIRECTION", null, null);
             return new Decision(null);
         }
 
-        boolean gateBlocked = Boolean.TRUE.equals(db.queryForObject("""
-            SELECT EXISTS(SELECT 1 FROM local_attendance a JOIN gate_command g USING(event_id)
-                          WHERE a.employee_ref=? AND a.station_id=? AND g.status IN ('UNKNOWN','DISPATCHING','PENDING'))
-            """, Boolean.class, qr.sub(), station.id()));
         UUID event = UUID.randomUUID();
-        UUID command = gateBlocked ? null : UUID.randomUUID();
+        UUID command = UUID.randomUUID();
         var body = json.createObjectNode().put("event_id", event.toString()).put("station_id", station.id())
             .put("employee_ref", qr.sub()).put("direction", station.direction()).put("occurred_at", now.toString())
             .put("source", "SCAN_ACCEPTED");
-        if (command == null) body.putNull("command_id"); else body.put("command_id", command.toString());
+        body.put("command_id", command.toString());
         long seq = outbox.append("attendance.recorded", body);
         db.update("""
             INSERT INTO local_attendance(event_id,employee_ref,station_id,direction,occurred_at,gate_status,recorded_seq)
             VALUES (?,?,?,?,?,?,?)
-            """, event, qr.sub(), station.id(), station.direction(), SqlSupport.utc(now),
-            gateBlocked ? "NEEDS_ASSISTANCE" : "PENDING", seq);
-        if (command != null) db.update("INSERT INTO gate_command(command_id,event_id,status,expires_at) VALUES (?,?,'PENDING',?)",
+            """, event, qr.sub(), station.id(), station.direction(), SqlSupport.utc(now), "PENDING", seq);
+        db.update("INSERT INTO gate_command(command_id,event_id,status,expires_at) VALUES (?,?,'PENDING',?)",
             command, event, SqlSupport.utc(now.plusMillis(1200)));
         db.update("UPDATE employee_scan_state SET direction=?,last_at=? WHERE employee_ref=?", station.direction(), SqlSupport.utc(now), qr.sub());
-        String reason = gateBlocked ? "GATE_NEEDS_ASSISTANCE" : station.direction().equals(previous.direction()) ? "REPEATED_DIRECTION" : "OK";
-        saveAttempt(station, requestId, hash, "RECORDED", reason, event);
+        String reason = station.direction().equals(previous.direction()) ? "REPEATED_DIRECTION" : "OK";
+        saveAttempt(station, requestId, hash, "RECORDED", reason, event, null);
         return new Decision(command);
     }
 
     Attempt lookup(String stationId, String secret, UUID requestId) {
         Station station = station(stationId, secret, false);
         return db.query("""
-            SELECT s.*,a.gate_status,a.occurred_at,o.acknowledged_at FROM scan_attempt s
+            SELECT s.*,coalesce(a.gate_status,blocked.status) AS gate_status,a.occurred_at,o.acknowledged_at,
+                coalesce(g.command_id,s.blocking_command_id) AS command_id FROM scan_attempt s
             LEFT JOIN local_attendance a ON a.event_id=s.event_id
+            LEFT JOIN gate_command g ON g.event_id=s.event_id
+            LEFT JOIN gate_command blocked ON blocked.command_id=s.blocking_command_id
             LEFT JOIN outbox o ON o.agent_id=? AND o.epoch=? AND o.seq=a.recorded_seq
             WHERE s.station_id=? AND s.request_id=?
             """, (rs, row) -> new Attempt(requestId, rs.getString("attendance_status"),
             rs.getString("gate_status") == null ? "NONE" : rs.getString("gate_status"),
             rs.getObject("event_id") == null ? "NONE" : rs.getObject("acknowledged_at") == null ? "PENDING" : "SYNCED",
-            rs.getObject("event_id", UUID.class), rs.getString("reason"), instant(rs.getObject("occurred_at", OffsetDateTime.class))),
+            rs.getObject("event_id", UUID.class), rs.getString("reason"), instant(rs.getObject("occurred_at", OffsetDateTime.class)),
+            rs.getObject("command_id", UUID.class)),
             config.agentId(), config.epoch(), station.id(), requestId).stream().findFirst()
             .orElseThrow(() -> new ApiError(404, "REQUEST_NOT_FOUND"));
     }
 
     private Decision reject(Station station, UUID id, String hash, String reason) {
-        saveAttempt(station, id, hash, "REJECTED", reason, null);
+        saveAttempt(station, id, hash, "REJECTED", reason, null, null);
         return new Decision(null);
     }
 
-    private void saveAttempt(Station station, UUID id, String hash, String status, String reason, UUID event) {
-        db.update("INSERT INTO scan_attempt VALUES (?,?,?,?,?,?)", station.id(), id, hash, status, reason, event);
+    private void saveAttempt(Station station, UUID id, String hash, String status, String reason, UUID event, UUID blockingCommand) {
+        db.update("""
+            INSERT INTO scan_attempt(station_id,request_id,request_hash,attendance_status,reason,event_id,blocking_command_id)
+            VALUES (?,?,?,?,?,?,?)
+            """, station.id(), id, hash, status, reason, event, blockingCommand);
         SqlSupport.audit(db, station.id(), "SCAN", status + ":" + reason, id.toString());
+        outbox.append("scan.audited", json.createObjectNode().put("station_id", station.id()).put("request_id", id.toString())
+            .put("outcome", status).put("reason", reason));
     }
 
     private static Instant instant(OffsetDateTime value) { return value == null ? null : value.toInstant(); }

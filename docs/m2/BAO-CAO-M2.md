@@ -50,9 +50,9 @@ Bản tổng hợp gồm yêu cầu, đặc tả kiến trúc, phần hiện th�
 | BR-04 (chống lặp 10s & đổi chiều) | UC05 | T07, T08 | **PASS** (TV1) |
 | FR-03.2, FR-03.3, NFR-02 (crash/commit) | UC05, UC11 | T09 | **PASS** (TV1) |
 | FR-07, INT-04 (WAN/Outbox/Inbox) | UC11 | T10, T11, T12, T14, T17 | Chưa kiểm trong bộ test TV1. Xem mục 8 cho kết quả demo. |
-| NFR-07, INT-01 (gate simulator) | UC05 | T13, T23 | `NOT RUN` (Chờ TV5/TV3) |
-| NFR-03, NFR-04, NFR-09 (RBAC/audit/clock) | UC01, UC07 | T18, T19, T20 | **T20 PASS** (TV1); T18–T19 Chờ TV3 |
-| NFR-01 (tải 800/30m) | UC05 | T21 | `NOT RUN` (Chờ TV3) |
+| NFR-07, INT-01 (gate simulator) | UC05 | T13, T23 | Đã kiểm tra với simulator TV5 và adapter TV3. Xem mục 8. |
+| NFR-03, NFR-04, NFR-09 (RBAC/audit/clock) | UC01, UC07 | T18, T19, T20 | Đã kiểm tra scope/audit qua API. Ca đồng hồ của TV1 chạy bằng clock thử nghiệm. |
+| NFR-01 (tải 800/30m) | UC05 | T21 | Có bài tải thành phần của TV3. Tải kiosk đủ 30 phút chưa được xác nhận. |
 | BR-10 (kỳ giờ Việt Nam) | UC06, UC08 | T22 | **PASS** (TV1) |
 
 ## 3. Lựa chọn và xây dựng kiến trúc
@@ -503,6 +503,7 @@ Mô-đun ghi nhận chấm công hiện thực UC05 với hai phần hỗ trợ 
 | Điều khiển cổng | `GateDispatch`, `GateTransactions`, `GatePort` | Gửi lệnh sau commit. Simulator phân biệt tiếp nhận, đã thực thi, từ chối và mất phản hồi. Giữ trạng thái cần hỗ trợ khi còn lệnh chưa xác định. |
 | Đồng bộ | `Outbox`, `SyncWorker`, `InboxReceiver` | Giữ công ở Agent khi mất WAN. Central commit trước ACK. Agent giữ thông điệp để gửi lại theo checkpoint khi phục hồi. |
 | Lịch sử cá nhân | `CentralStore`, `frontend/src/main.jsx` | API truy vấn theo danh tính đã xác thực, lọc tháng theo giờ Việt Nam và hiển thị trạng thái cổng. |
+| Phiên, báo cáo và audit | `PortalSessions`, `CentralSecurity`, `OperationsApi` | Phiên Bearer được thu hồi khi đăng xuất. API kiểm quyền theo chủ tài khoản, vai trò, nhà máy và bộ phận. Audit giữ mã đối chiếu và kết quả. |
 
 ### 7.1. Nguyên tắc SOLID và phản tư
 
@@ -511,7 +512,7 @@ Mô-đun ghi nhận chấm công hiện thực UC05 với hai phần hỗ trợ 
 | SRP | `ScanStore` sở hữu ranh giới ghi lượt quét, `GateDispatch` gọi cổng, `SyncWorker` gửi dữ liệu. | Một lượt có nhiều giao dịch ngắn. Cần chuyển trạng thái rõ giữa commit công, phát lệnh và ACK. |
 | OCP | Có thể thay simulator bằng adapter khác thông qua `GatePort` và cấu hình bean của profile Agent. | Năng lực thiết bị mới cần được xác minh trước khi sử dụng. |
 | LSP | `GatePort.Result` phân biệt `ACCEPTED`, `EXECUTED` và `UNKNOWN` để mọi adapter giữ cùng ý nghĩa nghiệp vụ. | Thiết bị chỉ xác nhận nhận lệnh phải trả `ACCEPTED`. Bằng chứng thực thi là điều kiện để trả `EXECUTED`. |
-| ISP | `GatePort` chỉ yêu cầu thao tác gửi lệnh. Tra cứu hoặc cảm biến, nếu có, sẽ dùng giao diện riêng. | Simulator hiện thực một hợp đồng nhỏ phù hợp phạm vi P0. |
+| ISP | Tách truy vấn kết quả khỏi quyền gửi lệnh ở API kiosk. Bridge TypeScript của TV3 cho phép adapter khai báo năng lực tra cứu tùy thiết bị. | Khi simulator không cung cấp bằng chứng, Agent giữ trạng thái cần xác minh. |
 | DIP | `GateDispatch` nhận `GatePort` từ cấu hình Spring. Dữ liệu thời điểm được lấy qua `Clock`. | `ScanStore` và `InboxReceiver` vẫn dùng JDBC trong từng profile để giữ ranh giới transaction rõ trong bài tập. |
 
 Khó khăn chính là mỗi lượt quét có ba kết quả có thể thay đổi ở các thời điểm khác nhau. Tách giao dịch công khỏi lời gọi cổng và đồng bộ giúp mô phỏng lỗi cổng hoặc mất ACK mà phần ghi công vẫn dùng cùng quy tắc. Giao diện cổng nhỏ giúp thay nguồn kết quả trong lúc kiểm thử. Chi phí của cách tách này là cần lưu thêm trạng thái và kiểm thử kỹ các lần chuyển tiếp sau restart hoặc mất kết nối.
@@ -536,7 +537,13 @@ Phần này ghi đóng góp và cấu hình kiểm chứng riêng của TV1. Mô
 
 TV5 đóng góp ứng dụng [Portal Vue](../../apps/portal/), [Kiosk Vue](../../apps/kiosk/), [cổng xoay mô phỏng](../../apps/turnstile-simulator/) và [API mẫu](../../apps/dev-mock-api/). Portal trình bày QR, thời hạn và lịch sử. Kiosk nhận dữ liệu từ đầu đọc dạng bàn phím, giữ định danh lượt khi gửi lại và hiển thị riêng trạng thái công, cổng và đồng bộ. Ảnh minh chứng có các tình huống [QR đang hiệu lực](assets/tv5/portal-qr.jpg), [quét thành công](assets/tv5/kiosk-thanh-cong.jpg), [mất WAN](assets/tv5/kiosk-mat-wan.jpg) và [cổng chưa xác nhận](assets/tv5/kiosk-cong-chua-xac-nhan.jpg).
 
-[Gói `gate`](../../packages/gate/) cung cấp port, adapter HTTP và bộ xử lý kết quả cổng. [Gói `agent-wiring`](../../packages/agent-wiring/) nối verifier TV4 với các port dùng tại Agent trong hướng triển khai TypeScript. Bộ [test tương thích](../../tests/cross-team/) kiểm giao điểm giữa lõi chấm công TV1, QR TV4 và cổng TV5 trong môi trường test. Các bài thử này tách khỏi smoke test HTTP của demo React/Spring Boot và có đầu vào, cách chạy riêng trong README.
+[Gói `gate`](../../packages/gate/) cung cấp port, adapter HTTP và bộ xử lý kết quả cổng. [Gói `agent-wiring`](../../packages/agent-wiring/) nối verifier TV4 với các port dùng tại Agent trong hướng triển khai TypeScript. Bản chạy Spring Boot dùng `HttpGate` để gọi trực tiếp simulator TV5 trong từng LAN. Kiosk React giữ `request_id` theo trạm trong `sessionStorage`. QR và khóa trạm chỉ ở bộ nhớ trang. Bộ [test tương thích](../../tests/cross-team/) kiểm giao điểm giữa lõi chấm công TV1, QR TV4 và cổng TV5.
+
+### 7.4. IAM, audit và adapter tương thích của TV3
+
+ADR-0009 của TV3 chọn phiên demo, kiểm quyền phía máy chủ và lưu hash khóa thiết bị cho P0. Spring Boot lưu hash phiên Bearer, kiểm trạng thái tài khoản trên từng yêu cầu và cấp QR theo nhân viên đã đăng nhập. Nhân viên chỉ xem công của mình. HR và giám sát bị ràng buộc bởi nhà máy được cấp, giám sát còn phải đúng bộ phận. Bảo vệ đọc nhật ký nhà máy, điều hành chỉ đọc số liệu tổng hợp. Agent đưa kết quả audit vào Outbox cùng giao dịch xử lý lượt quét. Dữ liệu audit là định danh tác nhân, thao tác, kết quả và mã đối chiếu.
+
+TV3 hiện thực [các bridge QR, đồng hồ và cổng](../../packages/core/) và [mô-đun IAM/Audit](../../packages/iam-audit/). Adapter giúp giữ đúng ý nghĩa `ACCEPTED`, `EXECUTED` và `UNKNOWN` dù hợp đồng TypeScript của TV1 và TV5 khác nhau. Cổng ghi audit tham gia transaction nghiệp vụ, còn quyền đọc do dịch vụ truy vấn kiểm tra. Ban đầu hai bộ test tham chiếu workspace tạm và đóng băng bộ đếm mở cổng. Sau khi ghép, chúng dùng trực tiếp mã TV1 trong repo và kiểm bộ đếm sau từng thao tác. [Phần bàn giao và reflection của TV3](../../TV3-BAO-CAO-M2.md).
 
 ## 8. Kiểm thử và đánh giá
 
@@ -563,11 +570,12 @@ Môi trường xác minh chạy Java 21, Spring Boot, React/Vite và PostgreSQL 
 | --- | --- |
 | Build và kiểm giao thức | Maven đóng gói thành công. Hai kiểm thử xác nhận hash/định danh ACK khớp đặc tả, chữ ký đúng được chấp nhận và chữ ký sai khóa, sai loại hoặc nội dung bị sửa bị từ chối. Vite build frontend thành công. |
 | Luồng API trên hai nhà máy (`tests/smoke.py`) | Kiosk ghi công khi tạm ngắt đường đồng bộ. Central nhận đúng một công sau mất ACK. Cùng request trả công cũ, replay bị từ chối, hai trạm cùng dùng một token chỉ tạo một công. Kiểm tra scope tài khoản và danh tính trạm đạt trong các trường hợp đã thử. |
-| Lỗi cổng | Khi simulator thực thi nhưng mất phản hồi, lượt công vẫn ghi và cổng báo `UNKNOWN`. Lượt mới hợp lệ có lệnh cũ chưa xác định của cùng người/trạm vẫn ghi công với `NEEDS_ASSISTANCE`. |
-| Trình duyệt | Đăng nhập, hiển thị QR, gửi từ kiosk và thấy lịch sử tại Central. Sau hết hạn, retry cùng request vẫn trả bản công cũ, còn request mới với QR đó bị từ chối. |
-| Central quay về checkpoint cũ | Giả lập một bản sao Central thiếu toàn bộ dải Bình Dương trong DB demo. Agent phát lại 9 thông điệp đã từng ACK, khôi phục 5 bản ghi công. Số lần simulator thực thi lệnh cổng giữ nguyên. |
+| Lỗi cổng | Simulator thực thi nhưng mất phản hồi. Công vẫn ghi, cổng báo `UNKNOWN`. Yêu cầu mới của cùng nhân viên tại cả hai chiều trả `SUPPORT_REQUIRED` và dẫn tới mã lệnh cần tra cứu. Sau khi xác minh lệnh cũ, Agent đồng bộ `EXECUTED`. |
+| Phân quyền và audit | Phiên bị vô hiệu sau đăng xuất. HR và bảo vệ bị chặn ngoài nhà máy. Ban điều hành chỉ xem tổng hợp. Audit chứa mã đối chiếu của lượt quét và không lưu QR thô. |
+| Độ trễ cổng và giao diện | API trả `UNKNOWN` sau 469 ms khi simulator trì hoãn ACK 4,5 giây. Một lượt Chrome hiển thị kết quả cổng sau 95 ms. Hai phép đo dùng môi trường audit cục bộ. |
+| Lỗi ghi, policy và phục hồi | PostgreSQL rollback đồng thời công, quyền dùng token, lệnh, audit và Outbox khi bị ép lỗi. Lease hết hạn chuyển Agent sang `HALTED`. Sau khi giả lập Central quay lại checkpoint cũ, Agent phục hồi 3 công Bình Dương mà không tăng số lần mở cổng. |
 
-Chưa chạy tải chuẩn 30 phút, fault injection trước/sau từng transaction khi tiến trình crash, hết hạn policy khi mất WAN hoặc nghiệm thu cổng và HR thật. Kết quả trên chứng minh hành vi của các ca đã chạy trong môi trường demo.
+Tải chuẩn 30 phút tới giao diện kiosk, thử nghiệm phần cứng và nghiệm thu HR/Payroll còn chờ. [Kết quả audit chi tiết](AUDIT-M2.md#đợt-audit-bản-tích-hợp-năm-thành-viên).
 
 ### 8.2. Bằng chứng kiểm thử của TV1 trên lõi TypeScript
 - **Lệnh chạy:** `node --test tests/attendance/*.test.ts` (Node.js `v26.13.0`, SQLite WAL + `synchronous=FULL` trên ổ đĩa tạm, fake clock kiểm soát thời gian).
@@ -584,13 +592,15 @@ Chưa chạy tải chuẩn 30 phút, fault injection trước/sau từng transac
 | **T20** | Đồng hồ không tin cậy & lỗi đọc registry DB | Cả hai trả `503` (`CLOCK_UNTRUSTED` / `DB_UNAVAILABLE`), `gateCalls=0`, không tạo công mới. | DB PostgreSQL mất kết nối giữa chừng. | **PASS** (phạm vi lõi) |
 | **T22** | Biên `23:59:59.999` vs `00:00:00.000+07:00` & RBAC fail-closed trên 2 entry point | Phân kỳ đúng `2026-11` / `2026-12`; `SYSTEM_ADMIN`, `SECURITY_GUARD`, `EXECUTIVE`, `SUPERVISOR` rỗng dept và `employeeId` rỗng đều bị chặn. | Đồng bộ trễ lên Central sau nửa đêm (TV2). | **PASS** (phạm vi lõi) |
 
-### 8.3. Kiểm tra sau khi ghép TV1, TV4 và TV5
+### 8.3. Kiểm tra sau khi ghép năm thành viên
 
-Trên nhánh `integration/m2`, chạy `npm run test:all` bằng Node.js 22.18.0. Kết quả gồm **9 test lõi TV1**, **19 test và test con QR TV4**, **95 test Vitest của TV5 và tương thích liên mô-đun** đều đạt. Ba nhóm test tương thích dùng mô-đun TV1–TV4–TV5 đã ghép trong cùng repository, với SQLite hoặc dịch vụ HTTP mô phỏng theo từng ca. Bộ chạy này không bao gồm `test:qr:db` hoặc smoke test của Java.
+Trên nhánh `integration/m2`, `npm run test:all` chạy lõi TV1, bộ IAM/Audit và bridge TV3, QR TV4 và bộ UI/cổng TV5. Smoke test HTTP chạy riêng trên Central và hai Agent của TV2. [Audit bản tích hợp và giới hạn từng bằng chứng](AUDIT-M2.md#đợt-audit-bản-tích-hợp-năm-thành-viên).
 
 ## 9. Reflection Report
 
-Mục 7.1 ghi phản tư ban đầu về việc tách lưu công, điều khiển cổng và đồng bộ. TV3 tổng hợp các tình huống thực tế từ từng thành viên và liên kết thay đổi thiết kế với bằng chứng kiểm thử của bản đã ghép.
+Tách ghi công khỏi điều khiển cổng giúp giữ được công ngay cả khi thiết bị mất phản hồi. Khi chạy thử, việc chặn lệnh chưa rõ theo một trạm vẫn cho phép nhân viên phát sinh lệnh tại trạm chiều ngược. Nhóm chuyển kiểm tra sang phạm vi nhân viên và nhà máy, giữ mã lệnh cũ để bảo vệ xác minh. Đổi lại, giao diện phải thể hiện trạng thái lệnh trước cùng kết quả lượt hiện tại.
+
+Khi ghép các mô-đun, Spring Boot từng ký bằng cùng khóa Ed25519 nhưng đặt header khác hồ sơ QR của TV4. Nhóm đồng bộ header và kiểm chéo token Spring Boot bằng verifier TypeScript của TV4. Adapter cổng cũng giữ nguyên nghĩa `ACCEPTED`, `EXECUTED` và `UNKNOWN` theo hợp đồng HTTP của simulator. Hai ví dụ cho thấy test qua hợp đồng giúp phát hiện chỗ lệch mà bài kiểm riêng từng thành phần có thể bỏ sót. [Reflection IAM/Audit và adapter của TV3](../../TV3-BAO-CAO-M2.md#5-reflection-report--phần-tv3).
 
 ## 10. Giới hạn, hướng phát triển và tham khảo
 
@@ -598,7 +608,7 @@ Các kết quả ở mục 8 được gắn với từng môi trường kiểm t
 
 - [Đề Assignment M2](../../SA_CC_hk261_Assignment_M2.pdf) và [đề Assignment M1](../../SA_CC_hk261_Assignment_M1.pdf).
 - [Báo cáo Phase 1](../../Report_Phase1_KTPM%20%281%29.pdf) và [yêu cầu chi tiết TV1](../requirements.md).
-- [Audit dẫn đường của TV1](AUDIT-M2.md).
+- [Audit và lịch sử rà soát M2](AUDIT-M2.md).
 
 ## Phụ lục. ADR-0008 — Ghi công cục bộ và đồng bộ phục hồi được
 

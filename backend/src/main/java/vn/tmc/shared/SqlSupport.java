@@ -13,4 +13,9 @@ public final class SqlSupport {
         db.update("INSERT INTO audit_entry(actor, action, outcome, reference) VALUES (?,?,?,?)",
             actor, action, outcome, reference);
     }
+
+    public static void scopedAudit(JdbcTemplate db, String actor, String action, String outcome, String reference, String factory) {
+        db.update("INSERT INTO audit_entry(actor, action, outcome, reference, factory_id) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
+            actor, action, outcome, reference, factory);
+    }
 }

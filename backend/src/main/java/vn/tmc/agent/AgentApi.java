@@ -30,7 +30,7 @@ class AgentApi implements ApplicationRunner {
     private final ScanStore scans;
     private final GateDispatch gates;
     private final GateTransactions transactions;
-    private final GateSimulator simulator;
+    private final GatePort gate;
     private final SyncWorker sync;
     private final AgentPolicy policy;
     private final JdbcTemplate db;
@@ -40,13 +40,13 @@ class AgentApi implements ApplicationRunner {
     private final String outboundKey;
     private final String opsDigest;
 
-    AgentApi(ScanStore scans, GateDispatch gates, GateTransactions transactions, GateSimulator simulator, SyncWorker sync,
+    AgentApi(ScanStore scans, GateDispatch gates, GateTransactions transactions, GatePort gate, SyncWorker sync,
              AgentPolicy policy, JdbcTemplate db, Settings config, Clock clock, @Value("${TMC_IN_KEY:}") String inboundKey,
              @Value("${TMC_OUT_KEY:}") String outboundKey, @Value("${TMC_OPS_KEY:}") String opsKey) {
         this.scans = scans;
         this.gates = gates;
         this.transactions = transactions;
-        this.simulator = simulator;
+        this.gate = gate;
         this.sync = sync;
         this.policy = policy;
         this.db = db;
@@ -112,11 +112,24 @@ class AgentApi implements ApplicationRunner {
     @PostMapping(path = "/agent/v1/demo", consumes = MediaType.APPLICATION_JSON_VALUE)
     Map<String, String> controls(@RequestHeader(value = "X-TMC-Ops-Key", required = false) String key, @RequestBody Control control) {
         if (!config.demoControls()) throw new ApiError(404, "DEMO_DISABLED");
-        if (opsDigest == null || !Wire.matchesSecret(key, opsDigest)) throw new ApiError(403, "OPERATOR_REQUIRED");
+        authorizeOperator(key);
         if (control.pause_wan() != null) sync.pause(control.pause_wan());
         if (Boolean.TRUE.equals(control.drop_next_ack())) sync.dropNextAck();
-        if (control.gate_mode() != null) simulator.mode(control.gate_mode());
+        if (control.gate_mode() != null) {
+            if (gate instanceof GateSimulator simulator) simulator.mode(control.gate_mode());
+            if (gate instanceof HttpGate controller) controller.mode(control.gate_mode());
+        }
         return Map.of("status", "APPLIED");
+    }
+
+    @PostMapping("/agent/v1/gate-commands/{command}/reconcile")
+    Map<String, String> reconcile(@RequestHeader(value = "X-TMC-Ops-Key", required = false) String key, @PathVariable UUID command) {
+        authorizeOperator(key);
+        return Map.of("command_id", command.toString(), "status", gates.reconcile(command));
+    }
+
+    private void authorizeOperator(String key) {
+        if (opsDigest == null || !Wire.matchesSecret(key, opsDigest)) throw new ApiError(403, "OPERATOR_REQUIRED");
     }
 }
 

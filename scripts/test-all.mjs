@@ -5,6 +5,7 @@ const shell = process.platform === 'win32';
 const hasQrTests = () => existsSync('packages/qr/tsconfig.json') && existsSync('tests/qr/qr.test.mjs');
 const suites = [
   { name: 'TV5 (Vitest)', when: true, steps: [['npx', ['vitest', 'run']]] },
+  { name: 'TV3 (node --test)', when: true, steps: [['node', ['--test', 'tests/core/*.test.ts', 'tests/security/*.test.ts', 'tests/performance/*.test.ts']]] },
   { name: 'TV1 (node --test)', when: existsSync('tests/attendance'), steps: [['node', ['--test', 'tests/attendance/*.test.ts']]] },
   {
     name: 'TV4 (node --test)',

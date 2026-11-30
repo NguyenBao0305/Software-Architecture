@@ -28,13 +28,13 @@ def station(factory, direction):
             "X-TMC-Station-Key": os.getenv(env, f"demo-{factory.lower()}-{direction.lower()}-local")}
 
 
-def request(url, headers=None, payload=None, expected=200):
+def request(url, headers=None, payload=None, expected=200, method=None):
     encoded = json.dumps(payload).encode() if payload is not None else None
     headers = dict(headers or {})
     if encoded is not None:
         headers["Content-Type"] = "application/json"
     try:
-        with urlopen(Request(url, headers=headers, data=encoded), timeout=5) as response:
+        with urlopen(Request(url, headers=headers, data=encoded, method=method), timeout=5) as response:
             code, body = response.status, response.read()
     except HTTPError as error:
         code, body = error.code, error.read()
@@ -62,6 +62,11 @@ def history(user):
     return request(f"{CENTRAL}/api/v1/me/attendance?month={MONTH}", basic(user))
 
 
+def session(user):
+    issued = request(CENTRAL + "/api/v1/dev/login", payload={"username": user, "password": PASSWORD})
+    return {"Authorization": "Bearer " + issued["access_token"]}
+
+
 def until(condition, seconds=20):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -77,7 +82,10 @@ def main():
     request(CENTRAL + "/api/v1/me", expected=401)
     request(CENTRAL + "/api/v1/admin/agents", basic("employee1"), expected=403)
     request(CENTRAL + "/api/v1/me/qr-tokens", basic("employee1"), {"factory_id": "LA"}, 403)
+    request(CENTRAL + "/api/v1/me/qr-tokens", basic("employee.inactive"), {"factory_id": "BD"}, 403)
+    request(CENTRAL + "/api/v1/me/attendance?employee_id=EMP-DEMO-02", basic("employee1"), expected=403)
     request(BD + "/agent/v1/status", {**bd_in, "X-TMC-Station-Key": "wrong"}, expected=401)
+    request(LA + "/agent/v1/status", bd_in, expected=401)
     assert scan(LA, la_in, token())["reason_code"] == "QR_INVALID"
 
     control(BD, pause_wan=True, gate_mode="EXECUTED")
@@ -100,6 +108,27 @@ def main():
     assert all(row["event_id"] != first["event_id"] for row in history("employee2"))
     print("PASS: scope, offline write, retry, replay, same-direction duplicate, lost ACK", flush=True)
 
+    hr = session("hr.bd")
+    guard = session("guard.bd")
+    supervisor = session("supervisor.bd")
+    executive = session("executive")
+    report = f"{CENTRAL}/api/v1/reports/attendance?month={MONTH}&factory_id="
+    audit = CENTRAL + "/api/v1/audit?factory_id="
+    assert any(row["event_id"] == first["event_id"] for row in request(report + "BD", hr))
+    assert any(row["event_id"] == first["event_id"] for row in request(report + "BD", supervisor))
+    request(report + "LA", hr, expected=403)
+    request(report + "BD", executive, expected=403)
+    summary = request(f"{CENTRAL}/api/v1/reports/summary?month={MONTH}&factory_id=BD", executive)
+    assert any(row["direction"] == "IN" and row["total"] >= 1 for row in summary), summary
+    entries = request(audit + "BD", guard)
+    assert any(row["action"] == "SCAN" and row["correlation_id"] == req_id for row in entries), entries
+    assert initial not in json.dumps(entries) and req_id in json.dumps(entries)
+    request(audit + "LA", guard, expected=403)
+    request(audit + "BD", hr, expected=403)
+    request(CENTRAL + "/api/v1/dev/logout", hr, method="POST")
+    request(report + "BD", hr, expected=401)
+    print("PASS: TV3 Bearer, logout, RBAC, factory audit and redaction, aggregate-only executive", flush=True)
+
     other_token = token("LA", "employee2")
     with ThreadPoolExecutor(max_workers=2) as pool:
         one = pool.submit(scan, LA, la_in, other_token)
@@ -113,12 +142,19 @@ def main():
     missed = scan(BD, bd_out, token())
     assert missed["attendance"] == "RECORDED" and missed["gate"] == "UNKNOWN", missed
     control(BD, gate_mode="EXECUTED")
-    assert scan(BD, bd_in, token())["gate"] == "EXECUTED"
+    opposite = scan(BD, bd_in, token())
+    assert opposite["attendance"] == "SUPPORT_REQUIRED" and opposite["event_id"] is None, opposite
+    assert opposite["command_id"] == missed["command_id"] and opposite["gate"] == "UNKNOWN", opposite
     blocked = scan(BD, bd_out, token())
-    assert blocked["attendance"] == "RECORDED" and blocked["gate"] == "NEEDS_ASSISTANCE", blocked
+    assert blocked["attendance"] == "SUPPORT_REQUIRED" and blocked["event_id"] is None, blocked
+    verify = f"{BD}/agent/v1/gate-commands/{missed['command_id']}/reconcile"
+    request(verify, bd_out, expected=403, method="POST")
+    assert request(verify, OPS, method="POST")["status"] == "EXECUTED"
+    assert request(verify, OPS, method="POST")["status"] == "EXECUTED"
+    assert scan(BD, bd_in, token())["gate"] == "EXECUTED"
     until(lambda: status(BD, bd_out)["backlog"] == 0)
-    assert sum(row["event_id"] == blocked["event_id"] for row in history("employee1")) == 1
-    print("PASS: two factories, concurrent token redemption, IN/OUT, controller uncertainty", flush=True)
+    assert sum(row["event_id"] == missed["event_id"] and row["gate_status"] == "EXECUTED" for row in history("employee1")) == 1
+    print("PASS: two factories, concurrent token redemption, IN/OUT, controller uncertainty and lookup", flush=True)
 
 
 if __name__ == "__main__":

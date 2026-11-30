@@ -36,3 +36,5 @@ tmc:
   demo-password: ${TMC_DEMO_PASSWORD:}
   demo-controls: ${TMC_DEMO_CONTROLS:false}
   poll-ms: ${TMC_POLL_MS:1000}
+  gate-adapter: ${TMC_GATE_ADAPTER:local}
+  gate-url: ${TMC_GATE_URL:}

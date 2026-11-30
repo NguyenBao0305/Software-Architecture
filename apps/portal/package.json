@@ -18,7 +18,7 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.3",
     "vite": "^6.3.5",
-    "vue-tsc": "^2.2.10",
+    "vue-tsc": "3.3.14",
     "@types/qrcode": "^1.5.5"
   }
 }

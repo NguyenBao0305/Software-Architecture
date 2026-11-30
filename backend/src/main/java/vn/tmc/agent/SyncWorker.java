@@ -52,7 +52,6 @@ class SyncWorker {
         if (!started || paused || (consecutiveFailures > 0 && System.nanoTime() < retryAtNanos)) return;
         try {
             HttpResponse<String> response = get("/sync/v1/policy?since_version=" + policy.storedVersion());
-            remote = true;
             if (response.statusCode() == 200) policy.apply(json.readTree(response.body()).path("snapshot").asText());
             else if (response.statusCode() != 204) throw responseError(response);
             var checkpointResponse = get("/sync/v1/checkpoint");
@@ -64,6 +63,7 @@ class SyncWorker {
             }
             consecutiveFailures = 0;
             error = null;
+            remote = true;
         } catch (IOException offline) {
             remote = false;
             retry("CENTRAL_UNAVAILABLE");
@@ -71,8 +71,10 @@ class SyncWorker {
             Thread.currentThread().interrupt();
             remote = false;
         } catch (SyncFailure failure) {
+            remote = false;
             retry(failure.getMessage());
         } catch (RuntimeException invalid) {
+            remote = false;
             retry("LOCAL_SYNC_ERROR");
         }
     }

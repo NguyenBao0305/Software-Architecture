@@ -77,9 +77,13 @@ class AgentPolicy {
         if (!ready(value, now)) throw new ApiError(503, "POLICY_UNAVAILABLE");
         SignedDocuments.Qr qr = signed.verify(token, SignedDocuments.QR, value.qrKey(), SignedDocuments.Qr.class);
         if (qr.v() != 1 || !SignedDocuments.ISSUER.equals(qr.iss()) || !config.factory().equals(qr.aud())
-            || qr.sub() == null || qr.jti() == null || qr.iat() < 0 || qr.iat() > qr.nbf() || qr.nbf() >= qr.exp()
-            || qr.exp() - qr.iat() > 120) throw new IllegalArgumentException("Invalid QR");
-        UUID.fromString(qr.jti());
+            || qr.sub() == null || !qr.sub().matches("[A-Za-z0-9_-]{1,80}") || qr.jti() == null
+            || qr.iat() < 0 || qr.nbf() != qr.iat() || qr.exp() <= qr.iat()
+            || qr.exp() - qr.iat() != config.qrTtlSeconds()) throw new IllegalArgumentException("Invalid QR");
+        var tokenId = UUID.fromString(qr.jti());
+        if (tokenId.version() != 4 || tokenId.variant() != 2 || !tokenId.toString().equals(qr.jti())) {
+            throw new IllegalArgumentException("Invalid QR identifier");
+        }
         if (now.getEpochSecond() >= qr.exp() || now.getEpochSecond() < qr.nbf()) throw new ApiError(422, "QR_EXPIRED_OR_EARLY");
         if (!value.employees().contains(qr.sub())) throw new ApiError(403, "EMPLOYEE_FORBIDDEN");
         return qr;

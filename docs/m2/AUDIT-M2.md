@@ -1,4 +1,43 @@
-# Audit Dự Án TMC - Giai Đoạn M2 (Dẫn Đường Cho Các Phiên Làm Việc Sau)
+# Audit dự án TMC — Milestone 2
+
+## Đợt audit bản tích hợp năm thành viên
+
+**Ngày:** 30/11/2026. **Nhánh:** `integration/m2`.
+
+| Thành viên | Thành phần trong bản tích hợp |
+| --- | --- |
+| TV1 | Quy tắc chấm công, xác thực trạm, khóa chống lặp, transaction công/audit/lệnh/Outbox và truy vấn theo kỳ Việt Nam. |
+| TV2 | Bản chạy React/Spring Boot/PostgreSQL, Central và hai Agent, signed policy, Outbox/Inbox và phục hồi checkpoint. |
+| TV3 | Phiên Bearer và quyền theo vai trò/phạm vi, audit tối thiểu, bridge tương thích và kiểm thử chất lượng. |
+| TV4 | Hồ sơ QR Ed25519 30 giây, giới hạn theo nhà máy và ghi nhận đã dùng trong transaction Agent. |
+| TV5 | Portal/Kiosk, adapter theo dõi trạng thái cổng, simulator HTTP theo LAN và tra cứu bằng mã lệnh. |
+
+| Phát hiện | Cách xử lý |
+| --- | --- |
+| Lời gọi cổng chậm có thể giữ phản hồi kiosk. | Adapter HTTP giới hạn ngân sách chờ 400 ms. Agent giữ `UNKNOWN` nếu chưa có bằng chứng. Simulator áp hạn lệnh theo `expires_at`. |
+| Lệnh `UNKNOWN` hoặc `ACCEPTED` còn mở về mặt nghiệp vụ khiến lượt mới không an toàn. | Agent chặn lệnh mới của cùng nhân viên trong cả hai chiều tại nhà máy. Người vận hành chỉ truy vấn lệnh cũ. Trạng thái xác minh được cập nhật và đồng bộ. |
+| Trình duyệt mất định danh lượt nếu tải lại. | Kiosk lưu `request_id` theo trạm trong phiên tab. Khi tra cứu cần nhập lại khóa trạm. |
+| Mã QR Spring Boot khác header hồ sơ TV4. | Hai bản dùng `alg=Ed25519`, `typ=tmc-attendance-qr+jwt`, `kid` và các claim của v1. |
+| `ONLINE` có thể xuất hiện dù Central trả lỗi. | Agent chỉ báo online sau khi hoàn tất chu kỳ policy/checkpoint/sync và chuyển về local khi phát hiện lỗi. |
+| Test TV3 có đường dẫn ngoài repo và bộ đếm cổng bị cố định. | Đối chiếu trực tiếp với package TV1. Kiểm bộ đếm tại từng thời điểm sau thao tác. |
+| npm audit báo lỗi trong công cụ frontend và workspace. | Cập nhật Vite 7.3.8, Vitest 4.1.12 và Vue TSC 3.3.14. Audit npm của cả hai lockfile trả 0 cảnh báo. |
+
+Build Java dùng Spring Boot 3.5.16. Bộ Node chạy 149 bài kiểm thử và test con gồm 9 TV1, 26 TV3, 19 TV4 và 95 TV5/liên mô-đun. Tất cả đều đạt khi bật `TMC_LOAD_PROFILE=standard`. Bài tải này thực hiện 800 lượt mỗi nhà máy tại ranh giới thành phần của TV3. Chỉ tiêu 800 lượt trong 30 phút cho toàn chuỗi đến giao diện kiosk ở hai nhà máy vẫn chờ chạy trên môi trường nghiệm thu. [Thông báo phát hành Spring Boot 3.5.16](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/).
+
+| Kiểm tra bản chạy tích hợp | Kết quả |
+| --- | --- |
+| Giao thức và tương thích QR | Maven `verify` đạt 2 bài giao thức. TV4 xác minh token ký bởi Spring Boot bằng khóa công khai. `test:qr:db` đạt 7 bài trên PostgreSQL thật. |
+| Agent ở hai nhà máy | Smoke test đạt các ca xác thực, mất WAN mô phỏng, mất ACK, dùng lại QR, tranh một token ở hai trạm, báo cáo theo quyền và đăng xuất. |
+| Lỗi ghi cục bộ | Ép PostgreSQL từ chối insert công. Công, sổ QR, lệnh cổng, Outbox và audit giữ nguyên số bản ghi. Gửi lại cùng request sau khi gỡ lỗi thành công. |
+| Độ trễ cổng | Simulator thực thi và trì hoãn ACK 4,5 giây. API trả `UNKNOWN` sau 469 ms. Tra cứu xác nhận `EXECUTED`, bộ mô phỏng ghi đúng một lần nhận và một lần mở. Mô phỏng chỉ nhận lệnh chuyển từ `ACCEPTED` sang `EXPIRED` và giữ số lần mở ở 0. |
+| Policy và checkpoint | Rút lease thử nghiệm còn 20 giây. Khi ngắt sync và lease hết hạn, Agent dừng nhận lượt mới. Khi Central quay lại checkpoint cũ, Agent phục hồi 3 công Bình Dương và giữ nguyên số bản ghi audit và hiệu ứng cổng. |
+| Chrome headless | Đăng nhập, hiển thị QR, quét, tra cứu sau reload và xem báo cáo HR đều đạt. Một lượt từ thao tác gửi tới trạng thái cổng hiển thị mất 95 ms trong môi trường audit. |
+| Demo TypeScript của TV3 | Đăng nhập, kiểm phạm vi nhà máy và chặn token đã đăng xuất qua HTTP localhost. |
+| Migration và seed thành viên | SQL tham chiếu TV1, TV3 và TV4 chạy thành công trên DB audit riêng. Seed tạo 4 trạm, 12 tài khoản và 7 danh tính thiết bị. |
+
+Các hạn chế của bản demo gồm trạm và cổng mô phỏng, danh tính demo thay OIDC/mTLS, dữ liệu báo cáo hiện có tại Central, và thiếu bằng chứng HR/Payroll đã nhận đủ trước 12:00. Luồng điều chỉnh công và vận hành production nằm ngoài phần code P0. Docker Engine trên máy audit chưa hoạt động, nên Compose được kiểm tra cấu hình còn các ca tích hợp chạy trực tiếp trên PostgreSQL 17.2. Tổng hợp chi tiết ở [báo cáo M2, mục 8](BAO-CAO-M2.md#8-kiểm-thử-và-đánh-giá).
+
+## Rà soát ban đầu của TV1
 
 **Ngày audit:** 26/11/2026
 **Phạm vi audit:** Đối chiếu đề [SA_CC_hk261_Assignment_M2.pdf](../../SA_CC_hk261_Assignment_M2.pdf), [báo cáo Phase 1](../../Report_Phase1_KTPM%20%281%29.pdf), [yêu cầu TV1 M1](../requirements.md), [hướng dẫn M2](HUONG-DAN-M2.md), [phân công M2](PHAN-CONG-M2.md) và hiện trạng repository.

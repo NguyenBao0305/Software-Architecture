@@ -9,7 +9,7 @@ export default defineConfig({
       'apps/kiosk/src/**/*.test.ts',
       'tests/**/*.test.ts',
     ],
-    exclude: ['**/node_modules/**', 'tests/attendance/**', 'tests/qr/**'],
+    exclude: ['**/node_modules/**', 'tests/attendance/**', 'tests/qr/**', 'tests/core/**', 'tests/security/**', 'tests/performance/**'],
     testTimeout: 15000,
   },
 });

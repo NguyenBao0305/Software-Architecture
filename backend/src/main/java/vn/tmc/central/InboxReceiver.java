@@ -66,9 +66,9 @@ class InboxReceiver {
         if (e.seq() != agent.lastSeq() + 1) throw new ApiError(409, "SYNC_GAP");
         var body = e.payload();
         try {
-            UUID event = UUID.fromString(required(body, "event_id"));
             switch (e.type()) {
                 case "attendance.recorded" -> {
+                    UUID event = UUID.fromString(required(body, "event_id"));
                     String staff = required(body, "employee_ref");
                     String station = required(body, "station_id");
                     String direction = required(body, "direction");
@@ -85,8 +85,9 @@ class InboxReceiver {
                         command == null ? "NEEDS_ASSISTANCE" : "PENDING");
                 }
                 case "gate.result.updated" -> {
+                    UUID event = UUID.fromString(required(body, "event_id"));
                     String status = required(body, "status");
-                    if (!Set.of("ACCEPTED", "EXECUTED", "REJECTED", "UNKNOWN", "EXPIRED_UNSENT").contains(status)) {
+                    if (!Set.of("ACCEPTED", "EXECUTED", "REJECTED", "UNKNOWN", "EXPIRED_UNSENT", "EXPIRED").contains(status)) {
                         throw new ApiError(422, "INVALID_GATE_STATUS");
                     }
                     Instant.parse(required(body, "updated_at"));
@@ -94,6 +95,18 @@ class InboxReceiver {
                     int changed = db.update("UPDATE attendance SET gate_status=? WHERE event_id=? AND agent_id=? AND epoch=? AND command_id=?",
                         status, event, e.agentId(), e.epoch(), command);
                     if (changed == 0) throw new ApiError(409, "DEPENDENCY_PENDING");
+                    SqlSupport.scopedAudit(db, agent.id(), "GATE_RESULT", status, command.toString(), agent.factory());
+                }
+                case "scan.audited" -> {
+                    String station = required(body, "station_id");
+                    String outcome = required(body, "outcome");
+                    String reason = required(body, "reason");
+                    if ((!station.equals(agent.factory() + "-IN-01") && !station.equals(agent.factory() + "-OUT-01"))
+                        || !Set.of("RECORDED", "REJECTED", "SUPPORT_REQUIRED", "DUPLICATE_IGNORED").contains(outcome)
+                        || !Set.of("OK", "QR_INVALID", "QR_EXPIRED_OR_EARLY", "REPLAY_DETECTED", "REPEATED_DIRECTION",
+                            "GATE_NEEDS_ASSISTANCE", "EMPLOYEE_FORBIDDEN").contains(reason)) throw new ApiError(422, "INVALID_AUDIT");
+                    UUID request = UUID.fromString(required(body, "request_id"));
+                    SqlSupport.scopedAudit(db, station, "SCAN", outcome + ":" + reason, request.toString(), agent.factory());
                 }
                 default -> throw new ApiError(422, "UNSUPPORTED_EVENT_TYPE");
             }
@@ -103,9 +116,11 @@ class InboxReceiver {
             throw new ApiError(409, "SYNC_CONFLICT");
         } catch (java.time.DateTimeException badDate) {
             throw new ApiError(422, "INVALID_EVENT_TIME");
+        } catch (IllegalArgumentException invalid) {
+            throw new ApiError(422, "INVALID_PAYLOAD");
         }
         db.update("UPDATE agent_registry SET last_seq=? WHERE agent_id=?", e.seq(), agent.id());
-        SqlSupport.audit(db, agent.id(), "SYNC_EVENT", "COMMITTED", e.messageId().toString());
+        SqlSupport.scopedAudit(db, agent.id(), "SYNC_EVENT", "COMMITTED", e.messageId().toString(), agent.factory());
         return Wire.Receipt.from("COMMITTED", e);
     }
 

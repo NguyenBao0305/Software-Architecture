@@ -1,0 +1,6 @@
+**
+!contracts/
+!contracts/**
+!apps/
+!apps/turnstile-simulator/
+!apps/turnstile-simulator/**

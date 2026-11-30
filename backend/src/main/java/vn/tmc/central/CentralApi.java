@@ -34,7 +34,7 @@ class CentralApi {
     }
 
     @GetMapping("/api/v1/me")
-    CentralStore.Employee me(Principal user) { return store.employee(user.getName()); }
+    CentralStore.Account me(Principal user) { return store.account(user.getName()); }
 
     @PostMapping(path = "/api/v1/me/qr-tokens", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<CentralStore.QrToken> token(Principal user, @RequestBody TokenRequest request) {
@@ -42,9 +42,10 @@ class CentralApi {
     }
 
     @GetMapping("/api/v1/me/attendance")
-    List<CentralStore.Attendance> mine(Principal user, @RequestParam(required = false) String month) {
-        try { return store.attendance(user.getName(), month); }
-        catch (java.time.DateTimeException error) { throw new ApiError(422, "INVALID_MONTH"); }
+    List<CentralStore.Attendance> mine(Principal user, @RequestParam(required = false) String month,
+        @RequestParam(name = "employee_id", required = false) String employeeId,
+        @RequestParam(name = "factory_id", required = false) String factory) {
+        return store.attendance(user.getName(), month, employeeId, factory);
     }
 
     @GetMapping("/api/v1/admin/agents")

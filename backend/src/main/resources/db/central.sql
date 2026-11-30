@@ -15,6 +15,19 @@ CREATE TABLE IF NOT EXISTS portal_user (
     role text NOT NULL,
     enabled boolean NOT NULL DEFAULT true
 );
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS department text NOT NULL DEFAULT 'PRODUCTION';
+CREATE TABLE IF NOT EXISTS portal_scope (
+    username text NOT NULL REFERENCES portal_user,
+    factory_id text NOT NULL CHECK (factory_id IN ('BD','LA')),
+    department text NOT NULL DEFAULT '',
+    PRIMARY KEY (username, factory_id, department)
+);
+CREATE TABLE IF NOT EXISTS portal_session (
+    token_hash text PRIMARY KEY,
+    username text NOT NULL REFERENCES portal_user,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS portal_session_expiry ON portal_session(expires_at);
 CREATE TABLE IF NOT EXISTS agent_registry (
     agent_id text PRIMARY KEY,
     factory_id text NOT NULL UNIQUE CHECK (factory_id IN ('BD','LA')),
@@ -61,3 +74,7 @@ CREATE TABLE IF NOT EXISTS audit_entry (
     reference text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE audit_entry ADD COLUMN IF NOT EXISTS factory_id text;
+CREATE INDEX IF NOT EXISTS audit_factory_id ON audit_entry(factory_id, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS audit_scoped_event ON audit_entry(factory_id, actor, action, outcome, reference);
+CREATE INDEX IF NOT EXISTS attendance_factory_time ON attendance(factory_id, occurred_at DESC, event_id DESC);

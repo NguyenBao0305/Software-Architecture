@@ -23,6 +23,17 @@ x-agent-env: &agent-env
   TMC_VERIFICATION_KEY: /keys/public/signing.pub
   TMC_OPS_KEY: ${TMC_OPS_KEY:-demo-operator-local}
   TMC_DEMO_CONTROLS: 'true'
+  TMC_GATE_ADAPTER: http
+
+x-gate: &gate
+  image: tmc-m2-turnstile:local
+  build:
+    context: .
+    dockerfile: apps/turnstile-simulator/Dockerfile
+  environment:
+    SIM_HOST: 0.0.0.0
+    SIM_ENABLE_CONTROL: '1'
+    SIM_STATE_FILE: /state/commands.json
 
 services:
   keys:
@@ -43,6 +54,14 @@ services:
   la-db:
     <<: *db
     volumes: [la-data:/var/lib/postgresql/data]
+    networks: [la-lan]
+  gate-bd:
+    <<: *gate
+    volumes: [bd-gate:/state]
+    networks: [bd-lan]
+  gate-la:
+    <<: *gate
+    volumes: [la-gate:/state]
     networks: [la-lan]
   central:
     <<: *backend
@@ -66,11 +85,13 @@ services:
     <<: *backend
     depends_on:
       bd-db: { condition: service_healthy }
+      gate-bd: { condition: service_started }
       keys: { condition: service_completed_successfully }
     environment:
       <<: *agent-env
       TMC_DB_URL: jdbc:postgresql://bd-db:5432/tmc
       TMC_FACTORY: BD
+      TMC_GATE_URL: http://gate-bd:7070
       TMC_AGENT_ID: BD-01
       TMC_AGENT_SECRET: ${TMC_BD_AGENT_SECRET:-demo-agent-bd-local}
       TMC_IN_KEY: ${TMC_BD_IN_KEY:-demo-bd-in-local}
@@ -82,11 +103,13 @@ services:
     <<: *backend
     depends_on:
       la-db: { condition: service_healthy }
+      gate-la: { condition: service_started }
       keys: { condition: service_completed_successfully }
     environment:
       <<: *agent-env
       TMC_DB_URL: jdbc:postgresql://la-db:5432/tmc
       TMC_FACTORY: LA
+      TMC_GATE_URL: http://gate-la:7070
       TMC_AGENT_ID: LA-01
       TMC_AGENT_SECRET: ${TMC_LA_AGENT_SECRET:-demo-agent-la-local}
       TMC_IN_KEY: ${TMC_LA_IN_KEY:-demo-la-in-local}
@@ -106,6 +129,8 @@ volumes:
   central-data:
   bd-data:
   la-data:
+  bd-gate:
+  la-gate:
 networks:
   central-lan:
   bd-lan:

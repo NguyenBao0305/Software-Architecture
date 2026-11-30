@@ -8,10 +8,11 @@ TMC ghi nhận lượt vào và ra tại hai nhà máy Bình Dương và Long An
 
 | Thành phần | Trách nhiệm |
 | --- | --- |
-| React + Vite | Portal nhân viên để đăng nhập, lấy QR và xem lịch sử. Kiosk để gửi lượt quét, tra cứu và hiển thị kết quả tại trạm. |
-| Central API | Java 21 / Spring Boot với profile `central`. Xác thực người dùng, cấp QR, phát chính sách quyền và tiếp nhận công từ hai nhà máy. |
+| React + Vite | Portal lấy QR, xem lịch sử, báo cáo và nhật ký theo vai trò. Kiosk gửi lượt quét, hiển thị kết quả và tra cứu lại sau khi tải trang. |
+| Central API | Java 21 / Spring Boot với profile `central`. Quản lý phiên, phân quyền, cấp QR, phát chính sách và tiếp nhận công từ hai nhà máy. |
 | Gate Agent | Cùng ứng dụng Spring Boot với profile `agent`, chạy một bản tại mỗi nhà máy. Xác thực trạm, kiểm QR và quyền, ghi công rồi gửi lệnh tới cổng mô phỏng. Tác vụ đồng bộ chạy nền. |
 | PostgreSQL | Mỗi nhà máy có DB riêng để ghi công và lưu hàng đợi gửi. Central có DB riêng để tiếp nhận công và phục vụ tra cứu. |
+| Turnstile simulator | Bộ mô phỏng HTTP của TV5 chạy riêng trong LAN mỗi nhà máy. Cho phép tra cứu kết quả bằng cùng mã lệnh. |
 
 ```mermaid
 flowchart LR
@@ -30,7 +31,7 @@ Sơ đồ minh họa một nhà máy. Bình Dương và Long An dùng cùng mã 
 
 1. Nhân viên đã đăng nhập lấy QR dùng một lần cho đúng nhà máy. Central ký QR bằng Ed25519. Thời hạn mặc định của mã demo là 30 giây.
 2. Kiosk gửi QR và mã lượt quét đến Agent. Agent lấy chiều vào hoặc ra từ cấu hình trạm, kiểm QR, chính sách quyền và tình trạng sử dụng mã.
-3. Agent lưu công và thông điệp chờ đồng bộ trong cùng giao dịch PostgreSQL. Sau khi ghi thành công, Agent mới xử lý lệnh cổng. Kiosk hiển thị riêng **chấm công**, **cổng** và **đồng bộ**.
+3. Agent lưu công, audit và thông điệp chờ đồng bộ trong cùng giao dịch PostgreSQL. Sau khi commit, Agent mới gọi cổng. Khi cổng chưa xác nhận thực thi, người vận hành tra cứu theo mã lệnh. Kiosk hiển thị riêng **chấm công**, **cổng** và **đồng bộ**.
 4. Tác vụ nền gửi thông điệp đã ghi đến Central. Central lưu công và biên nhận trong cùng giao dịch rồi xác nhận. Khi mất phản hồi, Agent gửi lại cùng định danh để Central nhận ra thông điệp đã xử lý.
 5. Portal đọc lịch sử tại Central và lọc tháng theo giờ Việt Nam. Công đồng bộ muộn vẫn thuộc kỳ của thời điểm quét tại nhà máy.
 
@@ -38,15 +39,16 @@ QR ngắn hạn giới hạn thời gian sử dụng ảnh chụp mã. Agent ki�
 
 ## Phạm vi hiện tại
 
-Demo có hai nhân viên, bốn trạm vào/ra và cổng mô phỏng. Xác thực người dùng dùng Basic qua loopback với mật khẩu lưu dưới dạng BCrypt. Mỗi trạm và Agent có danh tính riêng. Kiến trúc triển khai thật dùng HTTPS, OIDC và mTLS. Tích hợp cổng hoặc HR/Payroll thật, quy trình điều chỉnh công, quản trị đầy đủ và bài đo tải chính thức thuộc các phần triển khai và kiểm chứng tiếp theo. Xem [thiết kế và kết quả kiểm thử trong báo cáo M2](docs/m2/BAO-CAO-M2.md).
+Demo P0 có sáu nhóm vai trò, bốn trạm vào/ra và hai cổng mô phỏng. Portal dùng phiên Bearer có hạn và có thể đăng xuất. PostgreSQL chỉ lưu hash của token phiên và hash BCrypt của mật khẩu. API giữ hỗ trợ Basic cho các lệnh thử trên loopback. Mỗi trạm và Agent có danh tính thiết bị được xác thực riêng. Báo cáo tháng hiển thị dữ liệu đã tới Central. Xem các giới hạn về OIDC/mTLS, HR/Payroll, cổng thật và tải chuẩn trong [audit M2](docs/m2/AUDIT-M2.md#đợt-audit-bản-tích-hợp-năm-thành-viên).
 
 ## Kiểm thử các mô-đun thành viên
 
-Từ thư mục gốc, dùng Node.js 22.18 trở lên và npm. Bộ test TV1 dùng SQLite cục bộ. TV4 cung cấp mô-đun QR TypeScript. TV5 cung cấp Portal/Kiosk Vue, API mẫu, simulator và các test tương thích TV1–TV4–TV5. Demo React/Spring Boot ở phần đầu dùng `frontend/`, `backend/` và [hướng dẫn Compose](docs/m2/CHAY-VA-DEMO.md). [Đặc tả QR](contracts/qr/issue.openapi.yaml) · [Kết quả kiểm thử](docs/m2/BAO-CAO-M2.md).
+Từ thư mục gốc, dùng Node.js 22.18 trở lên và npm. TV1 cung cấp lõi chấm công và test SQLite. TV2 cung cấp triển khai Spring Boot tại trung tâm và hai nhà máy. TV3 cung cấp IAM, audit, adapter tương thích và bộ test chất lượng. TV4 cung cấp hồ sơ và mô-đun QR. TV5 cung cấp simulator HTTP được dùng trực tiếp trong Compose, cùng Portal/Kiosk Vue và các bài kiểm thử hợp đồng. [Đặc tả QR](contracts/qr/issue.openapi.yaml) · [Kết quả kiểm thử](docs/m2/BAO-CAO-M2.md).
 
 ```powershell
 npm ci
 npm run test:all
+npm run typecheck
 npm run build:ui
 ```
 
@@ -60,7 +62,7 @@ Có thể đặt `TMC_QR_TEST_DATABASE_URL` trỏ tới PostgreSQL thử nghiệ
 | --- | --- |
 | [`backend/`](backend/) | Ứng dụng Spring Boot, cấu hình Central/Agent, SQL và kiểm thử giao thức. |
 | [`frontend/`](frontend/) | Portal và kiosk React. |
-| [`compose.yaml`](compose.yaml) | Môi trường chạy demo gồm frontend, Central, hai Agent và ba DB. |
+| [`compose.yaml`](compose.yaml) | Môi trường demo gồm frontend, Central, hai Agent, ba DB và hai simulator theo LAN nhà máy. |
 | [`tests/smoke.py`](tests/smoke.py) | Kiểm tra API trên môi trường demo mới. |
 
 - **M1:** [Đề Assignment M1](SA_CC_hk261_Assignment_M1.pdf), [báo cáo Phase 1 của nhóm](Report_Phase1_KTPM%20%281%29.pdf), [yêu cầu chi tiết TV1](docs/requirements.md).

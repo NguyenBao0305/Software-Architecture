@@ -256,6 +256,11 @@ export function startTurnstileSimulator(opts: SimulatorOptions = {}): Promise<Ru
         if (!state.config.queryEnabled) return sendJson(res, 501, { error: 'QUERY_NOT_SUPPORTED' });
         const rec = state.commands.get(decodeURIComponent(m[1]!));
         if (!rec) return sendJson(res, 404, { error: 'NOT_FOUND' });
+        if (rec.state === 'RECEIVED' && now().getTime() >= Date.parse(rec.expires_at)) {
+          rec.state = 'EXPIRED';
+          rec.reason = 'COMMAND_EXPIRED';
+          state.persist();
+        }
         return sendJson(res, 200, toWire(rec, false));
       }
       if (path.startsWith('/control/')) {
