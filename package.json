@@ -1,14 +1,22 @@
 {
-  "name": "tmc-attendance-m2",
-  "version": "1.0.0",
+  "name": "tmc-m2",
   "private": true,
-  "type": "module",
-  "description": "TMC QR-based Attendance and Access Control System (M2)",
-  "scripts": {
-    "test:tv1": "node --test tests/attendance/*.test.ts",
-    "test": "node --test tests/**/*.test.ts"
-  },
+  "workspaces": [
+    "packages/qr"
+  ],
   "engines": {
-    "node": ">=22.0.0"
-  }
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p packages/qr/tsconfig.json",
+    "test": "npm run test:qr",
+    "test:qr": "npm run build && node --test tests/qr/qr.test.mjs",
+    "test:qr:db": "npm run build && node --test tests/qr/qr-postgres.test.mjs",
+    "test:tv1": "node --test tests/attendance/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3"
+  },
+  "type": "module"
 }

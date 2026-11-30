@@ -106,7 +106,7 @@ Outbox cần lưu bền vững và retry có giãn cách; hàng đợi trong RAM
 
 ### 4.2. QR bị lộ: phương án đề xuất cho M2
 
-**Chọn QR ngắn hạn có chữ ký và dùng một lần tại đúng nhà máy.** TTL demo đề xuất **30 giây**, là tham số của nhóm để kiểm chứng, không phải con số đề bài yêu cầu. Chữ ký giảm giả mạo/sửa nội dung; TTL thu hẹp cửa sổ dùng ảnh chụp; sổ sử dụng token ngăn dùng lại sau khi token đã được xử lý.
+**Chọn QR ngắn hạn có chữ ký và dùng một lần tại đúng nhà máy.** Hồ sơ QR v1 dùng **30 giây** cho demo. Khi điện thoại không tới được Central và mã hết hạn, P0 chuyển bảo vệ hỗ trợ. Xem [thiết kế và kết quả kiểm thử QR của TV4](BAO-CAO-M2.md). Chữ ký giảm giả mạo/sửa nội dung; TTL thu hẹp cửa sổ dùng ảnh chụp; sổ sử dụng token ngăn dùng lại sau khi token đã được xử lý.
 
 Hợp đồng token tối thiểu: `iss`, `sub` là mã tham chiếu nhân viên, `aud` ràng buộc nhà máy đích, `jti` ngẫu nhiên duy nhất, `iat`, `nbf`, `exp`, phiên bản schema; header có định danh khóa `kid`. Không chứa lương, CCCD, email hoặc hồ sơ nhân sự. Nếu dùng JWT/JWS, áp dụng nghĩa các claim theo [RFC 7519, mục 4.1](https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1); việc lưu và kiểm token đã dùng là quyết định thiết kế của nhóm.
 

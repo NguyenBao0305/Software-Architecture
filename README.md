@@ -40,6 +40,18 @@ QR ngắn hạn giới hạn thời gian sử dụng ảnh chụp mã. Agent ki�
 
 Demo có hai nhân viên, bốn trạm vào/ra và cổng mô phỏng. Xác thực người dùng dùng Basic qua loopback với mật khẩu lưu dưới dạng BCrypt. Mỗi trạm và Agent có danh tính riêng. Kiến trúc triển khai thật dùng HTTPS, OIDC và mTLS. Tích hợp cổng hoặc HR/Payroll thật, quy trình điều chỉnh công, quản trị đầy đủ và bài đo tải chính thức thuộc các phần triển khai và kiểm chứng tiếp theo. Xem [thiết kế và kết quả kiểm thử trong báo cáo M2](docs/m2/BAO-CAO-M2.md).
 
+## Kiểm thử các mô-đun thành viên
+
+Từ thư mục gốc, dùng Node.js 22.18 trở lên và npm. Bộ test TV1 dùng SQLite cục bộ. Bộ test TV4 build và chạy mô-đun QR TypeScript. [Đặc tả QR](contracts/qr/issue.openapi.yaml) · [Kết quả kiểm thử](docs/m2/BAO-CAO-M2.md).
+
+```powershell
+npm ci
+npm run test:tv1
+npm run test:qr
+```
+
+Có thể đặt `TMC_QR_TEST_DATABASE_URL` trỏ tới PostgreSQL thử nghiệm và chạy `npm run test:qr:db`. User của DB cần quyền tạo schema để bộ test dựng dữ liệu riêng.
+
 ## Tìm mã nguồn và tài liệu
 
 | Đường dẫn | Nội dung |
