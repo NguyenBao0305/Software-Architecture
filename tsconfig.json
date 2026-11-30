@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": [
+    "contracts/src",
+    "packages/*/src",
+    "packages/*/test",
+    "apps/turnstile-simulator/src",
+    "apps/dev-mock-api/src",
+    "apps/dev-mock-api/test",
+    "tests"
+  ]
+}

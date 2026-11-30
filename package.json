@@ -1,0 +1,30 @@
+{
+  "name": "tmc-m2",
+  "private": true,
+  "type": "module",
+  "description": "TMC - chấm công và kiểm soát ra vào bằng QR (Assignment M2)",
+  "workspaces": [
+    "contracts",
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev:sim": "node apps/turnstile-simulator/src/main.ts",
+    "dev:mock": "node apps/dev-mock-api/src/main.ts",
+    "dev:portal": "npm run dev -w @tmc/portal",
+    "dev:kiosk": "npm run dev -w @tmc/kiosk",
+    "dev:ui-demo": "node scripts/dev-ui-demo.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @tmc/portal && npm run typecheck -w @tmc/kiosk",
+    "build:ui": "npm run build -w @tmc/portal && npm run build -w @tmc/kiosk",
+    "test:all": "node scripts/test-all.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
