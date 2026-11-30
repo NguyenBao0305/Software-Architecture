@@ -596,6 +596,30 @@ Tải chuẩn 30 phút tới giao diện kiosk, thử nghiệm phần cứng và
 
 Trên nhánh `integration/m2`, `npm run test:all` chạy lõi TV1, bộ IAM/Audit và bridge TV3, QR TV4 và bộ UI/cổng TV5. Smoke test HTTP chạy riêng trên Central và hai Agent của TV2. [Audit bản tích hợp và giới hạn từng bằng chứng](AUDIT-M2.md#đợt-audit-bản-tích-hợp-năm-thành-viên).
 
+### 8.4. Minh chứng giao diện của bản tích hợp
+
+Ảnh chụp ngày 30/11/2026 từ commit `b213933` trên Chrome, với frontend React, Central, hai Gate Agent, ba DB PostgreSQL 17.2 và bộ mô phỏng cổng TV5. Bộ dữ liệu dùng trong ảnh là dữ liệu demo. Lần chạy lại đạt 149 bài kiểm thử Node, 7 bài QR trên PostgreSQL và 2 bài giao thức Java. Các kịch bản HTTP và trình duyệt xác nhận chấm công, đồng bộ sau khi mất WAN, tra cứu lượt sau khi tải lại trang và giới hạn báo cáo theo quyền. Một lượt đo trên Chrome hiển thị trạng thái cổng sau 129 ms. Kịch bản tải 800 lượt trong 30 phút tại mỗi nhà máy qua giao diện kiosk vẫn chờ kiểm thử.
+
+**Hình 8.1. Portal nhận QR dùng một lần (UC03).** Nhân viên đã đăng nhập thấy nhà máy được phép, thời hạn còn lại của mã và lịch sử do Central tiếp nhận.
+
+![Portal nhân viên hiển thị mã QR có thời hạn cùng lịch sử chấm công](assets/integration/01-portal-qr.png)
+
+**Hình 8.2. Kiosk ghi công và đồng bộ thành công (UC05).** Kiosk hiển thị riêng kết quả ghi công, xác nhận mở từ bộ mô phỏng và trạng thái đã đồng bộ với Central.
+
+![Kiosk ghi công thành công, cổng đã xác nhận mở và Central đã nhận dữ liệu](assets/integration/02-kiosk-da-dong-bo.png)
+
+**Hình 8.3. Kiosk ghi cục bộ khi mô phỏng mất WAN (UC11, T10).** Agent Bình Dương ghi công và xử lý cổng trong LAN. Kiosk báo bản tin đang chờ. Khi kết nối được khôi phục, Central nhận đúng một bản ghi công của lượt này.
+
+![Kiosk Bình Dương đang hoạt động cục bộ và chờ đồng bộ](assets/integration/03-kiosk-mat-wan.png)
+
+**Hình 8.4. Cổng cần xác minh dù công đã đồng bộ (T13).** Bộ mô phỏng Long An thực thi lệnh nhưng làm mất phản hồi. Kiosk báo cần xác minh. Bài thử tra cứu cùng mã lệnh và đối chiếu bộ đếm xác nhận cổng chỉ mở một lần.
+
+![Kiosk Long An báo kết quả cổng chưa rõ và cho phép xác minh lệnh](assets/integration/04-kiosk-can-xac-minh-cong.png)
+
+**Hình 8.5. HR xem báo cáo trong phạm vi được cấp (T18).** Tài khoản HR Bình Dương xem dữ liệu theo tháng giờ Việt Nam. API trả `403` khi tài khoản này truy vấn Long An.
+
+![Báo cáo chấm công theo tháng của tài khoản HR Bình Dương](assets/integration/05-bao-cao-thang-hr.png)
+
 ## 9. Reflection Report
 
 Tách ghi công khỏi điều khiển cổng giúp giữ được công ngay cả khi thiết bị mất phản hồi. Khi chạy thử, việc chặn lệnh chưa rõ theo một trạm vẫn cho phép nhân viên phát sinh lệnh tại trạm chiều ngược. Nhóm chuyển kiểm tra sang phạm vi nhân viên và nhà máy, giữ mã lệnh cũ để bảo vệ xác minh. Đổi lại, giao diện phải thể hiện trạng thái lệnh trước cùng kết quả lượt hiện tại.
