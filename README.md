@@ -1,40 +1,53 @@
-# TMC - Tài liệu M1 và M2
+# TMC — Chấm công và kiểm soát ra vào bằng QR
 
-Bộ tài liệu cần dùng cho hệ thống chấm công và kiểm soát ra vào bằng QR của TMC.
+TMC ghi nhận lượt vào và ra tại hai nhà máy Bình Dương và Long An. Nhân viên lấy QR từ cổng thông tin, quét tại kiosk và xem lịch sử sau khi dữ liệu được đồng bộ. M2 triển khai mô-đun **ghi nhận chấm công** cùng các chức năng cấp QR, xử lý cổng mô phỏng và đồng bộ từ nhà máy về trung tâm.
 
-## M1 - Đề bài và cơ sở đã hoàn thành
+Để khởi động dự án hoặc trình bày các tình huống quét thành công, QR bị dùng lại và mất kết nối, mở [hướng dẫn chạy và demo](docs/m2/CHAY-VA-DEMO.md).
 
-| Tài liệu | Mục đích |
+## Hệ thống được tổ chức thế nào
+
+| Thành phần | Trách nhiệm |
 | --- | --- |
-| [Đề Assignment M1](SA_CC_hk261_Assignment_M1.pdf) | Yêu cầu gốc của giai đoạn M1. |
-| [Báo cáo Phase 1 của nhóm](Report_Phase1_KTPM%20%281%29.pdf) | Thiết kế tích hợp làm cơ sở để tiếp tục M2. |
-| [Yêu cầu chi tiết TV1](docs/requirements.md) | Tra cứu FR/NFR, quy tắc nghiệp vụ và các giả định M1. |
+| React + Vite | Portal nhân viên để đăng nhập, lấy QR và xem lịch sử. Kiosk để gửi lượt quét, tra cứu và hiển thị kết quả tại trạm. |
+| Central API | Java 21 / Spring Boot với profile `central`. Xác thực người dùng, cấp QR, phát chính sách quyền và tiếp nhận công từ hai nhà máy. |
+| Gate Agent | Cùng ứng dụng Spring Boot với profile `agent`, chạy một bản tại mỗi nhà máy. Xác thực trạm, kiểm QR và quyền, ghi công rồi gửi lệnh tới cổng mô phỏng. Tác vụ đồng bộ chạy nền. |
+| PostgreSQL | Mỗi nhà máy có DB riêng để ghi công và lưu hàng đợi gửi. Central có DB riêng để tiếp nhận công và phục vụ tra cứu. |
 
-Khi có khác biệt về thiết kế tích hợp, đối chiếu báo cáo Phase 1. Yêu cầu TV1 được giữ như tài liệu M1; các thay đổi mới ghi trong tài liệu M2.
+```mermaid
+flowchart LR
+    P[Portal nhân viên] --> C[Central API]
+    P -. Nhân viên đưa QR tới trạm .-> K[Kiosk tại nhà máy]
+    K --> A[Gate Agent tại nhà máy]
+    A --> DB[(PostgreSQL nhà máy)]
+    A --> G[Cổng mô phỏng]
+    A -. Đồng bộ nền qua WAN .-> C
+    C --> CD[(PostgreSQL trung tâm)]
+```
 
-## M2 - Đọc theo thứ tự
+Sơ đồ minh họa một nhà máy. Bình Dương và Long An dùng cùng mã nguồn Agent với danh tính, cấu hình trạm và DB riêng.
 
-1. [Đề Assignment M2](SA_CC_hk261_Assignment_M2.pdf).
-2. [Hướng dẫn thực hiện M2](docs/m2/HUONG-DAN-M2.md): phần kế thừa M1, hai vấn đề mới, phạm vi code, kiến trúc, SOLID, kiểm thử và dàn ý báo cáo.
-3. [Phân công M2 cho 5 thành viên](docs/m2/PHAN-CONG-M2.md): đầu việc, sản phẩm bàn giao, người kiểm chéo và lịch làm đề xuất.
-4. [Báo cáo M2](docs/m2/BAO-CAO-M2.md): đã có phần thiết kế kiến trúc và đồng bộ của TV2.
+## Một lượt quét được xử lý ra sao
 
-Nhóm viết các phần M2 trong cùng file báo cáo. Cập nhật cách chạy code và demo tại README khi có hiện thực.
+1. Nhân viên đã đăng nhập lấy QR dùng một lần cho đúng nhà máy. Central ký QR bằng Ed25519. Thời hạn mặc định của mã demo là 30 giây.
+2. Kiosk gửi QR và mã lượt quét đến Agent. Agent lấy chiều vào hoặc ra từ cấu hình trạm, kiểm QR, chính sách quyền và tình trạng sử dụng mã.
+3. Agent lưu công và thông điệp chờ đồng bộ trong cùng giao dịch PostgreSQL. Sau khi ghi thành công, Agent mới xử lý lệnh cổng. Kiosk hiển thị riêng **chấm công**, **cổng** và **đồng bộ**.
+4. Tác vụ nền gửi thông điệp đã ghi đến Central. Central lưu công và biên nhận trong cùng giao dịch rồi xác nhận. Khi mất phản hồi, Agent gửi lại cùng định danh để Central nhận ra thông điệp đã xử lý.
+5. Portal đọc lịch sử tại Central và lọc tháng theo giờ Việt Nam. Công đồng bộ muộn vẫn thuộc kỳ của thời điểm quét tại nhà máy.
 
-## Vai trò kế thừa từ M1
+QR ngắn hạn giới hạn thời gian sử dụng ảnh chụp mã. Agent kiểm danh sách mã đã dùng ngay tại nhà máy. Khi chỉ mất kết nối từ Agent đến Central, Agent vẫn có thể nhận lượt mới nếu QR và chính sách quyền còn hạn, đồng hồ tin cậy, mạng nội bộ và DB hoạt động. Lượt công được giữ tại DB nhà máy đến khi Central nhận được.
 
-| Vai trò | Phần phụ trách M1 |
+## Phạm vi hiện tại
+
+Demo có hai nhân viên, bốn trạm vào/ra và cổng mô phỏng. Xác thực người dùng dùng Basic qua loopback với mật khẩu lưu dưới dạng BCrypt. Mỗi trạm và Agent có danh tính riêng. Kiến trúc triển khai thật dùng HTTPS, OIDC và mTLS. Tích hợp cổng hoặc HR/Payroll thật, quy trình điều chỉnh công, quản trị đầy đủ và bài đo tải chính thức thuộc các phần triển khai và kiểm chứng tiếp theo. Xem [thiết kế và kết quả kiểm thử trong báo cáo M2](docs/m2/BAO-CAO-M2.md).
+
+## Tìm mã nguồn và tài liệu
+
+| Đường dẫn | Nội dung |
 | --- | --- |
-| TV1 | Bối cảnh, phạm vi và yêu cầu. |
-| TV2 | Lựa chọn kiến trúc và các góc nhìn. |
-| TV3 | Chất lượng, quyết định kiến trúc và SOLID. |
-| TV4 | Use case và sơ đồ hành vi. |
-| TV5 | Frontend, backend, dữ liệu và tích hợp. |
+| [`backend/`](backend/) | Ứng dụng Spring Boot, cấu hình Central/Agent, SQL và kiểm thử giao thức. |
+| [`frontend/`](frontend/) | Portal và kiosk React. |
+| [`compose.yaml`](compose.yaml) | Môi trường chạy demo gồm frontend, Central, hai Agent và ba DB. |
+| [`tests/smoke.py`](tests/smoke.py) | Kiểm tra API trên môi trường demo mới. |
 
-Phân công M2 dùng các vai trò này; tên thành viên được ghép theo phân công thực tế của nhóm.
-
-## Nguồn để chỉnh sửa báo cáo
-
-Nguồn LaTeX phần TV1 giữ cục bộ trong `report-tv1/`; bản xuất và PDF riêng TV1 nằm trong `output/`. Hai thư mục này cùng `tmp/` được bỏ qua bởi `.gitignore`. Báo cáo Phase 1 ở thư mục gốc là bản dùng chung trên Git. Nguồn báo cáo tổng hợp, tài nguyên hình và sơ đồ của nhóm được giữ trong các thư mục làm báo cáo của workspace.
-
-Trong `docs/` có yêu cầu M1, hai file chuẩn bị M2 và báo cáo M2 đang biên soạn. Báo cáo Phase 1 là tài liệu tham chiếu cho kiến trúc và use case của M1.
+- **M1:** [Đề Assignment M1](SA_CC_hk261_Assignment_M1.pdf), [báo cáo Phase 1 của nhóm](Report_Phase1_KTPM%20%281%29.pdf), [yêu cầu chi tiết TV1](docs/requirements.md).
+- **M2:** [Đề Assignment M2](SA_CC_hk261_Assignment_M2.pdf), [báo cáo M2](docs/m2/BAO-CAO-M2.md), [hướng dẫn thực hiện](docs/m2/HUONG-DAN-M2.md), [phân công nhóm](docs/m2/PHAN-CONG-M2.md), [chạy và demo](docs/m2/CHAY-VA-DEMO.md).

@@ -1,6 +1,6 @@
 # Báo cáo Assignment M2 — Hệ thống TMC
 
-Phần dưới đây trình bày thiết kế kiến trúc và đồng bộ của **TV2**, gồm chương 3–4, mục 5.1, đặc tả tích hợp, ADR-0008 và kế hoạch kiểm chứng. Tên thành phần và đường dẫn mã nguồn mô tả cấu trúc dự kiến. Tại thời điểm soạn phần này, repository có tài liệu M1/M2 và chưa có hiện thực để xác nhận kết quả chạy. [Phân công M2](PHAN-CONG-M2.md).
+Phần dưới đây trình bày kiến trúc và đồng bộ của **TV2**, gồm chương 3–4, mục 5.1, đặc tả tích hợp, ADR-0008 và kiểm chứng. M2 hiện thực luồng chấm công P0 bằng React + Vite, Java 21 / Spring Boot và PostgreSQL. Thay đổi công nghệ so với đề xuất M1 giữ nguyên vị trí xử lý, quyền sở hữu dữ liệu và ranh giới giao dịch. [Phân công M2](PHAN-CONG-M2.md) · [Chạy và demo](CHAY-VA-DEMO.md).
 
 ## 3. Lựa chọn và xây dựng kiến trúc
 
@@ -63,7 +63,9 @@ Mũi tên biểu thị phụ thuộc mã nguồn. Composition root của mỗi �
 | Adjustment | Central lưu yêu cầu, phê duyệt và phiên bản điều chỉnh. | P2 UC10. |
 | Administration | Central quản lý cấu hình và giám sát thông qua mô-đun sở hữu dữ liệu. | P0 seed cấu hình. P1 màn hình vận hành và trạng thái đồng bộ. |
 
-Một số thành phần nghiệp vụ tại Agent và Central dùng chung kiểu dữ liệu hoặc port trong `packages/`. Thư viện này được nạp trong ứng dụng tương ứng. Nơi phát QR và khóa ký riêng chỉ thuộc cấu hình Central. Điểm thay thế adapter giúp test đường quét với simulator qua cùng hợp đồng gửi lệnh và khả năng tra cứu trạng thái.
+Trong hiện thực Spring Boot, package `shared` chứa định dạng đồng bộ, kiểm chữ ký và ghi audit dùng chung. Nơi phát QR và khóa ký riêng chỉ thuộc profile Central. Adapter cổng mô phỏng dùng cùng hợp đồng gửi lệnh của Agent. Khả năng tra cứu cổng thật phụ thuộc giao diện của nhà cung cấp.
+
+Các phụ thuộc chính của đường quét nằm trong package `agent`. `AgentApi` gọi `ScanStore` và `GateDispatch`. `ScanStore` xác thực Gate Station, dùng `AgentPolicy` để lấy quyền và kiểm QR, rồi ghi scan, sổ QR đã dùng, chấm công, audit và `Outbox` trong một transaction. Sau commit, `GateDispatch` dùng `GateTransactions` để quản lý lệnh và gọi `GatePort`. `GateSimulator` hiện thực port này. `SyncWorker` chuyển Outbox đến `InboxReceiver` trong package `central`. Hai profile dùng chung định dạng sự kiện và xác minh chữ ký từ package `shared`.
 
 ### 4.2. Component-and-connector view
 
@@ -125,12 +127,12 @@ flowchart TB
 
 | Vị trí | Tiến trình và cấu hình dự kiến | Lưu trữ, quyền và điểm lỗi |
 | --- | --- | --- |
-| Trung tâm | `apps/central-api`, Portal web từ `apps/portal`, IdP và worker HR khi triển khai phần mở rộng. | PostgreSQL trung tâm có volume riêng. Khóa ký riêng ở runtime Central. Dừng Central làm gián đoạn cấp QR và nhận sync. |
-| Bình Dương | `apps/gate-agent` với `factory_id=BD`, danh tính thiết bị của Bình Dương, `apps/kiosk` và adapter cổng. | DB, volume và dữ liệu quyền riêng. Agent giữ khóa xác minh công khai. |
+| Trung tâm | `backend/` với profile `central` và màn hình Portal trong `frontend/`. IdP và worker HR thuộc thiết kế triển khai toàn hệ thống. | PostgreSQL trung tâm có volume riêng. Khóa ký riêng ở runtime Central. Dừng Central làm gián đoạn cấp QR và nhận sync. |
+| Bình Dương | `backend/` với profile `agent`, `factory_id=BD`, danh tính thiết bị riêng và màn hình kiosk trong `frontend/`. | DB, volume và dữ liệu quyền riêng. Agent giữ khóa xác minh công khai. |
 | Long An | Cùng ứng dụng Agent/Kiosk với `factory_id=LA` và danh tính riêng của Long An. | DB và volume độc lập với Bình Dương. Lỗi một nhà máy không làm dừng Agent nhà máy còn lại. |
-| Môi trường demo P0 | Compose dự kiến đặt Central, hai Agent, ba DB, IdP và các simulator trên cùng máy. Dùng mạng riêng mô phỏng hai LAN và đường riêng cho sync. | Mỗi DB có persistent volume riêng. Khi mô phỏng mất WAN, chỉ ngắt đường Agent–Central. Kiosk–Agent, Agent–DB và Agent–simulator vẫn hoạt động. |
+| Môi trường demo P0 | Compose đặt Central, hai Agent, ba DB và frontend trên cùng máy. Turnstile simulator nằm sau port tại mỗi Agent. Demo xác thực người dùng bằng tài khoản Basic, mật khẩu lưu dạng BCrypt. | Mỗi DB có persistent volume riêng. Khi mô phỏng mất WAN, tác vụ Agent–Central dừng gọi Central. Kiosk–Agent, Agent–DB và simulator vẫn hoạt động. |
 
-Kênh Portal/thiết bị dùng HTTPS. Thiết kế xác thực thiết bị bằng mTLS và ánh xạ credential tới đúng trạm/Agent. IdP xác thực người dùng qua OIDC. Việc chọn cơ chế chứng thực cho demo và kiểm tra giao thức controller thuộc giai đoạn hiện thực. Lệnh cổng nằm trong LAN tương ứng. Nếu mạng nhà máy gián đoạn hoàn toàn, nhân viên chỉ dùng được token đã nhận còn hạn và cần bảo vệ hỗ trợ khi token hết hạn. Đường Internet riêng của điện thoại có thể tiếp tục dùng để lấy token khi chỉ đường WAN của Agent bị lỗi.
+Thiết kế triển khai thật dùng HTTPS, mTLS cho thiết bị và OIDC cho người dùng. Demo dùng HTTP trên loopback và khóa xác thực riêng cho mỗi kiosk/Agent. Khi chỉ WAN bị mất, lượt quét vẫn có thể được ghi nếu QR/policy còn hạn, đồng hồ tin cậy và LAN, Agent, DB hoạt động. Nếu kiosk mất đường tới Agent, kiosk tra cứu lại bằng cùng `request_id` khi kết nối phục hồi hoặc báo cần hỗ trợ. Điện thoại có đường Internet riêng vẫn có thể lấy QR khi chỉ đường WAN phía Agent bị lỗi.
 
 ## 5. Cải tiến kiến trúc M2
 
@@ -178,9 +180,10 @@ Sơ đồ minh họa một lượt hợp lệ. Tác vụ đồng bộ chạy đ�
 | Kiosk mất phản hồi | Tra cứu hoặc retry cùng `(station_id, request_id)`. Cùng nội dung trả kết quả đã lưu khi có, kể cả QR đã hết hạn sau lúc xử lý. Nội dung khác trả xung đột. |
 | Agent chưa commit hoặc chưa xác định được kết quả commit | Kiosk hiển thị chưa xác nhận và tra cứu lại. Agent chỉ chuyển sang điều khiển cổng sau khi có bằng chứng commit và trong thời hạn lệnh. |
 | Controller timeout hoặc Agent restart khi lệnh đang `DISPATCHING` | Giữ công, coi kết quả lệnh là `UNKNOWN` khi thiếu bằng chứng. Tra cứu bằng `command_id` nếu thiết bị hỗ trợ hoặc chuyển bảo vệ xác minh. Không tự phát lại lệnh khi phục hồi. |
+| Có lượt mới hợp lệ và lệnh cũ `UNKNOWN` của cùng nhân viên tại cùng trạm | Ghi công mới kèm `NEEDS_ASSISTANCE`. Agent giữ lệnh cũ và chặn tạo lệnh mở mới tại trạm đó. |
 | Agent mất WAN hoặc Central mất DB | Agent giữ Outbox bền vững. Việc nhận lượt mới phụ thuộc điều kiện xử lý tại nhà máy và snapshot. Khi Central ổn định, gửi lại các dòng chưa ACK. |
 | Central đã commit rồi mất ACK | Sự kiện và `InboxReceipt` đã tồn tại. Retry nhận lại ACK từ kết quả đã commit, không ghi thêm công hay tạo hiệu ứng ở cổng. |
-| Central khôi phục từ bản sao cũ | Đối soát theo Agent/epoch và chỉ phát lại dữ liệu. Có thể cần phát lại cả bản đã ACK nhưng thiếu trong bản sao Central. Agent giữ chúng trong cửa sổ phục hồi do nhóm chốt. |
+| Central khôi phục từ bản sao cũ | Agent đọc `GET /sync/v1/checkpoint` để nhận epoch, seq liên tục cuối và hash. Sau khi kiểm hash tại điểm khớp, Agent đưa phần Outbox sau điểm đó về chờ gửi, giữ nguyên ID/hash kể cả khi từng ACK. Khi điểm kiểm tra xung đột, hệ thống giữ dữ liệu và báo lỗi đối soát. |
 
 ## 6. Đặc tả tích hợp Central và Gate Agent
 
@@ -264,13 +267,37 @@ Chế độ phản ánh khả năng xử lý của Agent hoặc trạm. Một to
 
 ### 6.3. Thay Agent và giới hạn phục hồi
 
-Mỗi nhà máy có một Agent ghi chủ động và một sổ sử dụng token dùng chung cho mọi trạm của nhà máy. Khi thay Agent, phải cô lập Agent cũ khỏi kiosk và controller, giữ DB/Outbox và lập mốc chuyển giao trước khi kích hoạt Agent mới. Central kiểm epoch trên luồng hiện hành. Dữ liệu epoch cũ vẫn có thể được nhận qua quy trình phục hồi có quyền riêng sau khi kiểm nguồn, khoảng hoạt động và nội dung. Epoch ở Central chỉ kiểm soát việc tiếp nhận ở Central. Việc cô lập Agent cũ tại nhà máy ngăn hai bên điều khiển cổng đồng thời.
+Mỗi nhà máy có một Agent ghi chủ động và một sổ sử dụng token dùng chung cho mọi trạm của nhà máy. Khi thay Agent trong triển khai thật, cô lập Agent cũ khỏi kiosk và controller, bảo toàn Outbox, sổ QR đã dùng, lịch sử quét gần nhất và lệnh chưa xác định. Giữ trạm ở chế độ hỗ trợ đến khi phục hồi trạng thái cần thiết và xác lập mốc chuyển giao. Demo hỗ trợ restart với DB cũ và phục hồi dữ liệu trong cùng epoch. Quy trình tiếp nhận dữ liệu từ epoch cũ thuộc phần mở rộng.
 
 Persistent volume hỗ trợ phục hồi sau khi tiến trình hoặc container restart. Mất vĩnh viễn ổ đĩa nhà máy trước khi có bản sao vẫn có thể mất phần chưa đồng bộ. Cửa sổ giữ Outbox đã ACK, chính sách backup và mục tiêu RPO/RTO cần chốt và đo riêng. Khi thiếu dữ liệu sau restore, hệ thống phải thể hiện kỳ chưa đầy đủ. [Báo cáo Phase 1, mục 5.4.7–5.4.8 và 7.3](../../Report_Phase1_KTPM%20%281%29.pdf).
 
+## 7. Hiện thực mô-đun chính
+
+Mô-đun ghi nhận chấm công hiện thực UC05 với hai phần hỗ trợ UC03 và UC11. React cung cấp màn hình nhân viên và trạm quét. Một bản build Spring Boot chạy profile `central` hoặc `agent`. PostgreSQL lưu giao dịch và dữ liệu giữa các lần khởi động. [Hướng dẫn chạy dự án](CHAY-VA-DEMO.md).
+
+| Luồng | Mã nguồn chính | Hành vi đã hiện thực |
+| --- | --- | --- |
+| Nhân viên cấp QR | `CentralApi`, `CentralStore`, `SignedDocuments` | Kiểm người dùng và nhà máy được cấp quyền. Ký token Ed25519 có nhà máy đích, thời hạn và định danh dùng một lần. |
+| Agent nhận quét | `AgentApi`, `AgentPolicy`, `ScanStore` | Xác thực trạm, lấy chiều từ cấu hình. Dùng transaction PostgreSQL để kiểm retry, đánh dấu QR đã dùng và ghi công/Outbox. |
+| Điều khiển cổng | `GateDispatch`, `GateTransactions`, `GatePort` | Gửi lệnh sau commit. Simulator phân biệt tiếp nhận, đã thực thi, từ chối và mất phản hồi. Giữ trạng thái cần hỗ trợ khi còn lệnh chưa xác định. |
+| Đồng bộ | `Outbox`, `SyncWorker`, `InboxReceiver` | Giữ công ở Agent khi mất WAN. Central commit trước ACK. Agent giữ thông điệp để gửi lại theo checkpoint khi phục hồi. |
+| Lịch sử cá nhân | `CentralStore`, `frontend/src/main.jsx` | API truy vấn theo danh tính đã xác thực, lọc tháng theo giờ Việt Nam và hiển thị trạng thái cổng. |
+
+### 7.1. Nguyên tắc SOLID và phản tư
+
+| Nguyên tắc | Áp dụng trong hiện thực | Giới hạn hoặc hệ quả |
+| --- | --- | --- |
+| SRP | `ScanStore` sở hữu ranh giới ghi lượt quét, `GateDispatch` gọi cổng, `SyncWorker` gửi dữ liệu. | Một lượt có nhiều giao dịch ngắn. Cần chuyển trạng thái rõ giữa commit công, phát lệnh và ACK. |
+| OCP | Có thể thay simulator bằng adapter khác thông qua `GatePort` và cấu hình bean của profile Agent. | Năng lực thiết bị mới cần được xác minh trước khi sử dụng. |
+| LSP | `GatePort.Result` phân biệt `ACCEPTED`, `EXECUTED` và `UNKNOWN` để mọi adapter giữ cùng ý nghĩa nghiệp vụ. | Thiết bị chỉ xác nhận nhận lệnh phải trả `ACCEPTED`. Bằng chứng thực thi là điều kiện để trả `EXECUTED`. |
+| ISP | `GatePort` chỉ yêu cầu thao tác gửi lệnh. Tra cứu hoặc cảm biến, nếu có, sẽ dùng giao diện riêng. | Simulator hiện thực một hợp đồng nhỏ phù hợp phạm vi P0. |
+| DIP | `GateDispatch` nhận `GatePort` từ cấu hình Spring. Dữ liệu thời điểm được lấy qua `Clock`. | `ScanStore` và `InboxReceiver` vẫn dùng JDBC trong từng profile để giữ ranh giới transaction rõ trong bài tập. |
+
+Khó khăn chính là mỗi lượt quét có ba kết quả có thể thay đổi ở các thời điểm khác nhau. Tách giao dịch công khỏi lời gọi cổng và đồng bộ giúp mô phỏng lỗi cổng hoặc mất ACK mà phần ghi công vẫn dùng cùng quy tắc. Giao diện cổng nhỏ giúp thay nguồn kết quả trong lúc kiểm thử. Chi phí của cách tách này là cần lưu thêm trạng thái và kiểm thử kỹ các lần chuyển tiếp sau restart hoặc mất kết nối.
+
 ## 8. Kiểm chứng phần TV2
 
-Các dòng dưới đây là tiêu chí chạy kiểm thử khi có hiện thực. Trạng thái hiện tại của các ca chạy là **chưa chạy**. Chuẩn bị hai Agent và DB riêng, seed trạm IN/OUT, tài khoản giả lập, simulator cổng, đồng hồ kiểm thử, cấu hình ngắt WAN và điểm gây lỗi trước/sau commit. Ghi lại cấu hình, phiên bản, ID giao dịch, số bản ghi và ảnh UI cho mỗi lần chạy. [Hướng dẫn M2, mục 7](HUONG-DAN-M2.md#7-kế-hoạch-kiểm-thử-và-bằng-chứng).
+Các dòng dưới đây mô tả tiêu chí nghiệm thu đầy đủ. Kết quả đã thu cho bản demo nằm dưới bảng. Các ca còn lại cần chạy với hai Agent và DB riêng, seed trạm IN/OUT, tài khoản giả lập, simulator cổng, đồng hồ kiểm thử và điểm gây lỗi trước/sau commit. Ghi lại cấu hình, phiên bản, ID giao dịch và số bản ghi cho mỗi lần chạy. [Hướng dẫn M2, mục 7](HUONG-DAN-M2.md#7-kế-hoạch-kiểm-thử-và-bằng-chứng).
 
 | Mã ca | Thao tác | Bằng chứng và điều kiện đạt |
 | --- | --- | --- |
@@ -284,6 +311,20 @@ Các dòng dưới đây là tiêu chí chạy kiểm thử khi có hiện thự
 | T22 | Ghi hai lượt OUT hợp lệ từ hai nhân viên vào `2026-11-30T16:59:59Z` và `2026-11-30T17:00:00Z`, rồi gửi muộn. | SQL/Portal xếp lượt đầu vào tháng 11, lượt sau vào tháng 12 theo `occurred_at` giờ Việt Nam, dù Central nhận cả hai trong tháng 12. |
 
 Rà soát khi tích hợp gồm đối chiếu ACK với bản ghi đã commit, giữ riêng trạng thái công/cổng/sync và kiểm đường lỗi chỉ đi qua thành phần có trách nhiệm. TV1 kiểm transaction ghi công và lịch sử. TV3 kiểm danh tính thiết bị, vòng đời policy và phục hồi. TV5 kiểm hành vi simulator và giao diện kiosk. Kiểm thử tải T21 dùng đường phản hồi thật của kiosk trong môi trường demo. Thời gian API riêng chỉ phản ánh một phần ngân sách 2 giây.
+
+### 8.1. Kết quả kiểm tra bản demo 30/11/2026
+
+Môi trường xác minh chạy Java 21, Spring Boot, React/Vite và PostgreSQL **17.2 cục bộ** với ba DB riêng. Compose dùng ảnh PostgreSQL 16. Cấu hình Compose đã được phân tích bằng `docker compose config`, còn kết quả thực thi dưới đây lấy từ môi trường chạy trực tiếp vì Docker Engine chưa hoạt động.
+
+| Phép kiểm | Kết quả quan sát |
+| --- | --- |
+| Build và kiểm giao thức | Maven đóng gói thành công. Hai kiểm thử xác nhận hash/định danh ACK khớp đặc tả, chữ ký đúng được chấp nhận và chữ ký sai khóa, sai loại hoặc nội dung bị sửa bị từ chối. Vite build frontend thành công. |
+| Luồng API trên hai nhà máy (`tests/smoke.py`) | Kiosk ghi công khi tạm ngắt đường đồng bộ. Central nhận đúng một công sau mất ACK. Cùng request trả công cũ, replay bị từ chối, hai trạm cùng dùng một token chỉ tạo một công. Kiểm tra scope tài khoản và danh tính trạm đạt trong các trường hợp đã thử. |
+| Lỗi cổng | Khi simulator thực thi nhưng mất phản hồi, lượt công vẫn ghi và cổng báo `UNKNOWN`. Lượt mới hợp lệ có lệnh cũ chưa xác định của cùng người/trạm vẫn ghi công với `NEEDS_ASSISTANCE`. |
+| Trình duyệt | Đăng nhập, hiển thị QR, gửi từ kiosk và thấy lịch sử tại Central. Sau hết hạn, retry cùng request vẫn trả bản công cũ, còn request mới với QR đó bị từ chối. |
+| Central quay về checkpoint cũ | Giả lập một bản sao Central thiếu toàn bộ dải Bình Dương trong DB demo. Agent phát lại 9 thông điệp đã từng ACK, khôi phục 5 bản ghi công. Số lần simulator thực thi lệnh cổng giữ nguyên. |
+
+Chưa chạy tải chuẩn 30 phút, fault injection trước/sau từng transaction khi tiến trình crash, hết hạn policy khi mất WAN hoặc nghiệm thu cổng và HR thật. Kết quả trên chứng minh hành vi của các ca đã chạy trong môi trường demo.
 
 ## Phụ lục. ADR-0008 — Ghi công cục bộ và đồng bộ phục hồi được
 

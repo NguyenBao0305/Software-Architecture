@@ -1,0 +1,38 @@
+spring:
+  profiles:
+    default: central
+  datasource:
+    url: ${TMC_DB_URL:jdbc:postgresql://localhost:5432/tmc}
+    username: ${TMC_DB_USER:tmc}
+    password: ${TMC_DB_PASSWORD:tmc-local}
+    hikari:
+      connection-timeout: 1000
+      maximum-pool-size: 5
+      minimum-idle: 1
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/central.sql
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    parser:
+      strict-duplicate-detection: true
+server:
+  port: ${TMC_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+tmc:
+  factory: ${TMC_FACTORY:BD}
+  agent-id: ${TMC_AGENT_ID:BD-01}
+  epoch: ${TMC_EPOCH:1}
+  central-url: ${TMC_CENTRAL_URL:http://localhost:8080}
+  agent-secret: ${TMC_AGENT_SECRET:}
+  signing-key: ${TMC_SIGNING_KEY:.demo/private/signing.key}
+  verification-key: ${TMC_VERIFICATION_KEY:.demo/public/signing.pub}
+  qr-ttl-seconds: ${TMC_QR_TTL_SECONDS:30}
+  policy-ttl-seconds: ${TMC_POLICY_TTL_SECONDS:14400}
+  demo-password: ${TMC_DEMO_PASSWORD:}
+  demo-controls: ${TMC_DEMO_CONTROLS:false}
+  poll-ms: ${TMC_POLL_MS:1000}
