@@ -36,11 +36,11 @@ Tên thư mục trong bảng mô tả đích bàn giao đề xuất. Xem [README
 
 **Đọc lại:** báo cáo M1 chương 1-2, mục 5.4.4, UC04/UC05/UC06; hướng dẫn M2 mục 1-4 và 7.
 
-- [ ] **TV1-01 - Yêu cầu thay đổi:** viết phần yêu cầu trong báo cáo M2; phân biệt yêu cầu đề với tham số nhóm, giữ FR/NFR/UC cũ, thêm hai vấn đề M2 và liên kết tiêu chí/test. Cập nhật checklist nghiệm thu P0 trong hướng dẫn.
-- [ ] **TV1-02 - Schema nghiệp vụ:** thiết kế/migrate `GateStation`, `AccessAttempt`, `AttendanceEvent`, `EmployeeScanState`, `GateCommand`; phối hợp schema `QrRedemption` của TV4 và Outbox/Audit của TV2/TV3. Seed hai nhà máy, trạm IN/OUT và dữ liệu thử.
-- [ ] **TV1-03 - Use case quét:** code `packages/attendance`; kiểm retry/hash, khóa nhân viên, chống lặp 10 giây, lấy chiều từ registry, commit nguyên tử; chuyển dispatch cổng sau commit. Nếu lệnh cũ UNKNOWN, giữ công hợp lệ và chuyển hỗ trợ theo M1.
-- [ ] **TV1-04 - Query công:** API lịch sử cá nhân/tra cứu theo scope cho UI, giữ `occurred_at` và kỳ Việt Nam. Không tự tính lương hoặc tạo lượt bù.
-- [ ] **TV1-05 - Test và báo cáo:** phụ trách T01, T05-T09, T20, T22 theo phân chia ở hướng dẫn; viết phần yêu cầu/nghiệp vụ/hiện thực attendance; ghép bản báo cáo cuối từ các phần đã có bằng chứng.
+- [x] **TV1-01 - Yêu cầu thay đổi:** viết phần yêu cầu trong báo cáo M2; phân biệt yêu cầu đề với tham số nhóm, giữ FR/NFR/UC cũ, thêm hai vấn đề M2 và liên kết tiêu chí/test. Cập nhật checklist nghiệm thu P0 trong hướng dẫn.
+- [x] **TV1-02 - Schema nghiệp vụ:** thiết kế/migrate `GateStation`, `AccessAttempt`, `AttendanceEvent`, `EmployeeScanState`, `GateCommand`; phối hợp schema `QrRedemption` của TV4 và Outbox/Audit của TV2/TV3. Seed hai nhà máy, trạm IN/OUT và dữ liệu thử.
+- [x] **TV1-03 - Use case quét:** code `packages/attendance`; kiểm retry/hash, khóa nhân viên, chống lặp 10 giây, lấy chiều từ registry, commit nguyên tử; chuyển dispatch cổng sau commit. Nếu lệnh cũ UNKNOWN, giữ công hợp lệ và chuyển hỗ trợ theo M1.
+- [x] **TV1-04 - Query công:** API lịch sử cá nhân/tra cứu theo scope cho UI, giữ `occurred_at` và kỳ Việt Nam. Không tự tính lương hoặc tạo lượt bù.
+- [x] **TV1-05 - Test và báo cáo:** phụ trách T01, T05-T09, T20, T22 theo phân chia ở hướng dẫn; viết phần yêu cầu/nghiệp vụ/hiện thực attendance; ghép bản báo cáo cuối từ các phần đã có bằng chứng (phần TV1 đã hoàn tất; chờ TV2–TV5 ghép phần còn lại).
 
 **Bàn giao đề xuất:** `packages/attendance/`, phần migration nghiệp vụ trong `infra/`, API/query contract; phần yêu cầu, nghiệp vụ và schema trong báo cáo M2; kết quả test liên quan.
 

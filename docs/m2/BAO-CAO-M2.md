@@ -1,6 +1,59 @@
-# Báo cáo Assignment M2 — Hệ thống TMC
+# Báo cáo Assignment M2 — Hệ thống chấm công và kiểm soát ra vào TMC
 
-Phần dưới đây trình bày kiến trúc và đồng bộ của **TV2**, gồm chương 3–4, mục 5.1, đặc tả tích hợp, ADR-0008 và kiểm chứng. M2 hiện thực luồng chấm công P0 bằng React + Vite, Java 21 / Spring Boot và PostgreSQL. Thay đổi công nghệ so với đề xuất M1 giữ nguyên vị trí xử lý, quyền sở hữu dữ liệu và ranh giới giao dịch. [Phân công M2](PHAN-CONG-M2.md) · [Chạy và demo](CHAY-VA-DEMO.md).
+Bản tổng hợp gồm yêu cầu, đặc tả kiến trúc, phần hiện thực và bằng chứng kiểm thử. Luồng chạy chung của bản demo dùng React, Java 21 / Spring Boot và PostgreSQL. Các module và bài kiểm thử đóng góp của thành viên được ghi theo môi trường đã kiểm chứng.
+
+**GitHub:** [Repository Software-Architecture](https://github.com/NguyenBao0305/Software-Architecture). Cập nhật commit hoặc tag khi chốt bản nộp. [Phân công M2](PHAN-CONG-M2.md) · [Chạy và demo](CHAY-VA-DEMO.md).
+
+## 1. Bối cảnh, Mục tiêu và Phạm vi (TV1)
+
+### 1.1. Bối cảnh nghiệp vụ
+- **[Đề]** Công ty Cổ phần Sản xuất TMC vận hành hai nhà máy: **Bình Dương (~800 nhân viên)** và **Long An (~600 nhân viên)**.
+- **[Đề]** Hệ thống dùng mã QR trên smartphone (mobile app, web portal hoặc email) để nhận diện nhân viên khi qua cổng xoay (turnstile), mở cổng và ghi nhận đồng thời giao dịch chấm công (IN/OUT).
+- **[Đề]** Tích hợp với hai hệ thống có sẵn: **HR/Payroll System** (dữ liệu chấm công tháng trước phải sẵn sàng đối soát **trước 12:00 ngày đầu tháng sau**) và **Turnstile Control System** (API đóng/mở cổng).
+
+### 1.2. Hai vấn đề mới phát sinh ở M2 (`Issues Encountered`)
+1. **Mất kết nối trong khi xử lý giao dịch chấm công:** Cần bảo đảm giao dịch không mất bản ghi, không mở cổng lặp hoặc tạo công trùng khi mất kết nối giữa kiosk–Agent, Agent–Central hoặc Agent–controller.
+2. **Mã QR tĩnh có thể bị lộ:** QR tĩnh 24 giờ tạo rủi ro kẻ xấu chụp ảnh để vào cổng trái phép hoặc chấm công gian lận.
+
+### 1.3. Phạm vi hệ thống & Phạm vi code P0
+- **Phạm vi thiết kế toàn hệ thống (giữ nguyên M1):** 5 nhóm chức năng đề bài (Quản lý người dùng & QR; Quản lý trạm cổng; Ghi sự kiện chấm công; Báo cáo & kiểm toán; Quản trị hệ thống), 6 nhóm tác nhân (Nhân viên, Giám sát sản xuất, HR, Bảo vệ, Quản trị hệ thống, Ban điều hành).
+- **Ngoài phạm vi:** Quản lý khách đến thăm (visitor management) và tính lương (payroll calculation).
+- **Phạm vi code P0 được chọn (Task 2):** Mô-đun chính **Access Control / Attendance Event Recording (UC05)**, kết hợp **UC03 (QR động)** và **UC11 (hoạt động offline & đồng bộ)** theo luồng: `Đăng nhập → Xin QR ngắn hạn → Quét tại kiosk → Agent xác minh & commit nguyên tử → Gọi cổng mô phỏng → Đồng bộ Central → Xem lịch sử công`.
+
+---
+
+## 2. Yêu cầu Chức năng (FR), Phi Chức năng (NFR) và Tiêu chí Thành công (TV1)
+
+### 2.1. Phân biệt Yêu cầu Đề vs. Tham số Nhóm Đề xuất
+| Hạng mục | Nguồn `[Đề]` | Tham số `[Nhóm đề xuất M1/M2]` |
+| --- | --- | --- |
+| Tải đánh giá | ~800 giao dịch / 30 phút / mỗi nhà máy | Giữ cả Bình Dương & Long An ở mức 800/30 phút; thêm kịch bản burst |
+| Thời gian phản hồi | Kiosk `<= 2 giây` | Prototype TV1 dùng ngân sách gọi cổng 1 giây và TTL lệnh 2 giây. Thông số thực tế của demo Java cần đọc từ mã nguồn. |
+| Hạn bàn giao HR | Trước `12:00` ngày 1 hằng tháng | Mục tiêu nội bộ `11:30`, múi giờ `Asia/Ho_Chi_Minh (UTC+07:00)` |
+| Chính sách QR | Chống lộ QR tĩnh | Token động ký Ed25519, **TTL 30 giây**, **dùng một lần (`jti`)**, ràng buộc `aud` |
+| Chính sách offline | Chống mất dữ liệu khi mất mạng | Policy snapshot tối đa **4 giờ** tại Agent; Outbox/Inbox bền vững |
+| Chống quét lặp | Không ghi công trùng | Cửa sổ **10 giây** cùng nhân viên/nhà máy/chiều (BR-04) |
+
+### 2.2. Danh mục FR/NFR kế thừa và cập nhật cho M2
+- **Kế thừa M1 ([`docs/requirements.md`](../requirements.md)):** `FR-01`..`FR-07`, `INT-01`..`INT-04`, `NFR-01`..`NFR-09`, `BR-01`..`BR-12` (trừ phần QR 24 giờ ở `BR-02/BR-03` được thay thế bởi chính sách QR động M2).
+- **Cập nhật M2:**
+  - `FR-01.3-M2`: Phát QR động ngắn hạn qua `POST /api/v1/me/qr-tokens`; không phát mã qua `GET`.
+  - `FR-03.4-M2`: Phân biệt 3 cơ chế chống lặp: (1) Retry kỹ thuật `(station_id, request_id)` + `payload_hash`, (2) Replay token `(issuer, jti)`, (3) Quét lặp nghiệp vụ 10 giây.
+  - `FR-07-M2`: Giao dịch cục bộ nguyên tử qua `TransactionManagerPort`; điều khiển cổng chỉ chạy sau commit; trạng thái `UNKNOWN` không xóa công gốc.
+
+### 2.3. Bảng truy vết Yêu cầu — Use Case — Ca kiểm thử
+| Yêu cầu | UC liên quan | Ca kiểm thử | Phạm vi bằng chứng của TV1 |
+| --- | --- | --- | --- |
+| FR-03.1, FR-03.2, INT-01 | UC05 | T01 | **PASS** (TV1) |
+| FR-01.3-M2, chống replay | UC03, UC05 | T02, T03, T04, T15, T16 | Chưa kiểm trong bộ test TV1. Xem mục 5.2 cho đặc tả QR. |
+| FR-03.4-M2 (retry & conflict) | UC05 | T05, T06 | **PASS** (TV1) |
+| BR-04 (chống lặp 10s & đổi chiều) | UC05 | T07, T08 | **PASS** (TV1) |
+| FR-03.2, FR-03.3, NFR-02 (crash/commit) | UC05, UC11 | T09 | **PASS** (TV1) |
+| FR-07, INT-04 (WAN/Outbox/Inbox) | UC11 | T10, T11, T12, T14, T17 | Chưa kiểm trong bộ test TV1. Xem mục 8 cho kết quả demo. |
+| NFR-07, INT-01 (gate simulator) | UC05 | T13, T23 | `NOT RUN` (Chờ TV5/TV3) |
+| NFR-03, NFR-04, NFR-09 (RBAC/audit/clock) | UC01, UC07 | T18, T19, T20 | **T20 PASS** (TV1); T18–T19 Chờ TV3 |
+| NFR-01 (tải 800/30m) | UC05 | T21 | `NOT RUN` (Chờ TV3) |
+| BR-10 (kỳ giờ Việt Nam) | UC06, UC08 | T22 | **PASS** (TV1) |
 
 ## 3. Lựa chọn và xây dựng kiến trúc
 
@@ -185,6 +238,13 @@ Sơ đồ minh họa một lượt hợp lệ. Tác vụ đồng bộ chạy đ�
 | Central đã commit rồi mất ACK | Sự kiện và `InboxReceipt` đã tồn tại. Retry nhận lại ACK từ kết quả đã commit, không ghi thêm công hay tạo hiệu ứng ở cổng. |
 | Central khôi phục từ bản sao cũ | Agent đọc `GET /sync/v1/checkpoint` để nhận epoch, seq liên tục cuối và hash. Sau khi kiểm hash tại điểm khớp, Agent đưa phần Outbox sau điểm đó về chờ gửi, giữ nguyên ID/hash kể cả khi từng ACK. Khi điểm kiểm tra xung đột, hệ thống giữ dữ liệu và báo lỗi đối soát. |
 
+### 5.2. Cải tiến 2 — Giảm rủi ro lộ QR tĩnh
+- **Phân biệt 3 lớp chống lặp tại lõi Attendance (TV1 đã hiện thực):**
+  1. *Retry kỹ thuật:* Khóa `UNIQUE(station_id, request_id)` + `payload_hash`.
+  2. *Replay token:* Khóa `PRIMARY KEY(issuer, jti)` trong `qr_redemptions` được ghi **cùng transaction** với `attendance_events`. Kể cả token rơi vào nhánh `DUPLICATE_IGNORED` (quét lặp 10s) vẫn bị đánh dấu đã dùng để không thể tái sử dụng sau cửa sổ 10s (`T07`).
+  3. *Quét lặp nghiệp vụ:* Khóa tuần tự theo `(employee_id, factory_id)` trong `employee_scan_states`; chặn quét lặp cùng chiều trong 10 giây nhưng vẫn cho phép `IN → OUT → IN` hợp lệ (`T08`).
+- Demo Spring Boot cấp và kiểm chữ ký Ed25519 cho QR 30 giây, gắn với nhà máy và tiêu thụ một lần tại Agent. Đặc tả hành vi và kiểm thử QR chi tiết được bổ sung cùng phần TV4.
+
 ## 6. Đặc tả tích hợp Central và Gate Agent
 
 ### 6.1. Đồng bộ sự kiện
@@ -295,7 +355,23 @@ Mô-đun ghi nhận chấm công hiện thực UC05 với hai phần hỗ trợ 
 
 Khó khăn chính là mỗi lượt quét có ba kết quả có thể thay đổi ở các thời điểm khác nhau. Tách giao dịch công khỏi lời gọi cổng và đồng bộ giúp mô phỏng lỗi cổng hoặc mất ACK mà phần ghi công vẫn dùng cùng quy tắc. Giao diện cổng nhỏ giúp thay nguồn kết quả trong lúc kiểm thử. Chi phí của cách tách này là cần lưu thêm trạng thái và kiểm thử kỹ các lần chuyển tiếp sau restart hoặc mất kết nối.
 
-## 8. Kiểm chứng phần TV2
+### 7.2. Lõi chấm công TypeScript và đặc tả TV1
+
+Phần này ghi đóng góp và cấu hình kiểm chứng riêng của TV1. Mô-đun TypeScript, migration và adapter SQLite dưới đây được giữ để tham chiếu và chạy kiểm thử. Luồng React/Spring Boot dùng ứng dụng và schema trong `backend/`.
+- **PostgreSQL 16 Migration & Seed:**
+  - [`infra/migrations/001_tv1_attendance_core.sql`](../../infra/migrations/001_tv1_attendance_core.sql): `factories`, `factory_sequences`, `gate_stations`, `employee_refs`, `access_attempts`, `attendance_events` (`UNIQUE(factory_id, local_seq)`), `employee_scan_states`, `gate_commands` (`UNIQUE(event_id)`), cùng bảng phối hợp `qr_redemptions` (`DEFERRABLE INITIALLY DEFERRED`), `sync_outbox` (kèm `agent_id`, `epoch`, `schema_version`), `audit_entries`.
+  - [`infra/seed/001_seed_factories_stations.sql`](../../infra/seed/001_seed_factories_stations.sql): Seed 2 nhà máy (`BD`, `LA`), `factory_sequences`, 4 trạm (`BD-IN-01`, `BD-OUT-01`, `LA-IN-01`, `LA-OUT-01`) và nhân viên mẫu.
+- **Hợp đồng API & Transaction:**
+  - [`contracts/attendance/scan-api.md`](../../contracts/attendance/scan-api.md) (v1.1.0): `POST /agent/v1/scans`, `GET /agent/v1/scans/{requestId}`, `GET /api/v1/me/attendance`.
+  - [`contracts/transaction/transaction-boundary.md`](../../contracts/transaction/transaction-boundary.md) (v1.1.0).
+- **Mô-đun `packages/attendance/`:**
+  - [`packages/attendance/src/types.ts`](../../packages/attendance/src/types.ts) & [`ports.ts`](../../packages/attendance/src/ports.ts): Các port bất đồng bộ (`async`) tách biệt theo ISP/DIP (`ClockPort`, `TransactionManagerPort`, `QrVerifierPort`, `QrRedemptionPort`, `GateDispatcherPort`, `GateStatusQueryPort`, `AttendanceHistoryReaderPort`, v.v.).
+  - [`packages/attendance/src/scan-attendance.usecase.ts`](../../packages/attendance/src/scan-attendance.usecase.ts): `ScanAttendanceUseCase` (chặn mọi lệnh cổng chưa kết thúc `PENDING`/`DISPATCHING`/`UNKNOWN` kể cả ngược chiều, chuyển trạng thái `claimForDispatch` có điều kiện, kiểm tra `expiresAt` & ngân sách 1s, cập nhật đồng thời command/scan state/snapshot trong transaction ngắn), `QueryScanRetryUseCase`, và `RecoverGateCommandsUseCase`.
+  - [`packages/attendance/src/attendance-query.service.ts`](../../packages/attendance/src/attendance-query.service.ts): `AttendanceQueryService` áp dụng chính sách quyền fail-closed nhất quán trên cả `/me/attendance` và `queryByScope` (`SYSTEM_ADMIN`, `SECURITY_GUARD`, `EXECUTIVE` bị chặn mặc định; `SUPERVISOR` bắt buộc có `allowedDepartments` khác rỗng; chuẩn hóa UTC cho `from`/`to`).
+  - [`packages/attendance/src/vn-time.ts`](../../packages/attendance/src/vn-time.ts): Tính `vn_period` (`YYYY-MM`) theo `Asia/Ho_Chi_Minh (UTC+07:00)`.
+  - [`packages/attendance/src/sqlite-adapter.ts`](../../packages/attendance/src/sqlite-adapter.ts): Adapter SQLite bền vững (`WAL`, `synchronous=FULL`, `foreign_keys=ON`) dùng chạy kiểm thử thật trên đĩa.
+
+## 8. Kiểm thử và đánh giá
 
 Các dòng dưới đây mô tả tiêu chí nghiệm thu đầy đủ. Kết quả đã thu cho bản demo nằm dưới bảng. Các ca còn lại cần chạy với hai Agent và DB riêng, seed trạm IN/OUT, tài khoản giả lập, simulator cổng, đồng hồ kiểm thử và điểm gây lỗi trước/sau commit. Ghi lại cấu hình, phiên bản, ID giao dịch và số bản ghi cho mỗi lần chạy. [Hướng dẫn M2, mục 7](HUONG-DAN-M2.md#7-kế-hoạch-kiểm-thử-và-bằng-chứng).
 
@@ -325,6 +401,33 @@ Môi trường xác minh chạy Java 21, Spring Boot, React/Vite và PostgreSQL 
 | Central quay về checkpoint cũ | Giả lập một bản sao Central thiếu toàn bộ dải Bình Dương trong DB demo. Agent phát lại 9 thông điệp đã từng ACK, khôi phục 5 bản ghi công. Số lần simulator thực thi lệnh cổng giữ nguyên. |
 
 Chưa chạy tải chuẩn 30 phút, fault injection trước/sau từng transaction khi tiến trình crash, hết hạn policy khi mất WAN hoặc nghiệm thu cổng và HR thật. Kết quả trên chứng minh hành vi của các ca đã chạy trong môi trường demo.
+
+### 8.2. Bằng chứng kiểm thử của TV1 trên lõi TypeScript
+- **Lệnh chạy:** `node --test tests/attendance/*.test.ts` (Node.js `v26.13.0`, SQLite WAL + `synchronous=FULL` trên ổ đĩa tạm, fake clock kiểm soát thời gian).
+- **Kết quả TV1 báo cáo trên nhánh đóng góp:** **9/9 test PASS, 0 FAIL, 0 SKIPPED** (`tests/attendance/tv1-attendance.test.ts`).
+
+| Test ID | Kịch bản & Phạm vi đã chứng minh | Kết quả thực tế quan sát được | Phần còn chờ (Chưa chạy) | Kết luận |
+| --- | --- | --- | --- | --- |
+| **T01** | Lõi use case với SQLite WAL + adapter cổng giả lập | `httpStatus=200`, `attendance=RECORDED`, `gate=EXECUTED`, `sync=PENDING`, 1 bản ghi ở mỗi bảng. | Chạy qua HTTP & PostgreSQL 16 thật (TV2/TV5). | **PASS** (phạm vi lõi) |
+| **T05** | Retry đồng thời & tuần tự cùng `request_id` (kể cả sau khi QR hết hạn +60s) | Trả `is_retry_replay=true`, giữ `event_id` cũ, `gateCalls` chỉ tăng 1 cho cặp trùng; `QueryScanRetryUseCase` khóa đúng `station_id`. | Hai session PostgreSQL 16 gửi đồng thời & HTTP 404. | **PASS** (phạm vi lõi) |
+| **T06** | Cùng `request_id`, khác `qr_token` | Trả `httpStatus=409`, `reason_code=REQUEST_CONFLICT`, giữ nguyên 1 `attendance_events`. | Hai session PostgreSQL tranh chấp cùng lúc. | **PASS** (phạm vi lõi) |
+| **T07** | Biên `9999ms` vs `10000ms` cùng chiều bằng token mới | `9999ms` → `DUPLICATE_IGNORED` (token 2 bị đánh dấu đã dùng, dùng lại bị `REPLAY_DETECTED`); `10000ms` → `RECORDED`. | Hai trạm quét đồng thời trên PostgreSQL 16. | **PASS** (phạm vi lõi) |
+| **T08** | `IN → OUT → IN` bằng 3 token mới trong < 10s | Ghi đủ 3 `attendance_events` với chiều `IN`, `OUT`, `IN` lấy từ `gate_stations`. | Tích hợp đầu đọc/cổng mô phỏng TV5. | **PASS** (phạm vi lõi) |
+| **T09** | Lỗi Outbox trước commit; giữ tiến trình ở trạng thái `DISPATCHING` thực tế khi quét ngược chiều & phục hồi sau restart; `PENDING` chưa hết hạn khi restart | Lỗi trước commit rollback sạch cả 7 bảng (0 hàng); trạng thái `DISPATCHING` thực tế ở cả 3 bảng chặn cổng ngược chiều (`BD-OUT-01`); `recover()` chuyển `DISPATCHING` → `UNKNOWN` và `PENDING` chưa hết hạn → `FAILED`. | Dừng tiến trình OS đột ngột giữa HTTP & DB (phần `PENDING` chưa hết hạn dùng fixture cập nhật DB trước khi gọi `recover()`). | **PASS** (phạm vi lõi) |
+| **T20** | Đồng hồ không tin cậy & lỗi đọc registry DB | Cả hai trả `503` (`CLOCK_UNTRUSTED` / `DB_UNAVAILABLE`), `gateCalls=0`, không tạo công mới. | DB PostgreSQL mất kết nối giữa chừng. | **PASS** (phạm vi lõi) |
+| **T22** | Biên `23:59:59.999` vs `00:00:00.000+07:00` & RBAC fail-closed trên 2 entry point | Phân kỳ đúng `2026-11` / `2026-12`; `SYSTEM_ADMIN`, `SECURITY_GUARD`, `EXECUTIVE`, `SUPERVISOR` rỗng dept và `employeeId` rỗng đều bị chặn. | Đồng bộ trễ lên Central sau nửa đêm (TV2). | **PASS** (phạm vi lõi) |
+
+## 9. Reflection Report
+
+Mục 7.1 ghi phản tư ban đầu về việc tách lưu công, điều khiển cổng và đồng bộ. TV3 tổng hợp các tình huống thực tế từ từng thành viên và liên kết thay đổi thiết kế với bằng chứng kiểm thử của bản đã ghép.
+
+## 10. Giới hạn, hướng phát triển và tham khảo
+
+Các kết quả ở mục 8 được gắn với từng môi trường kiểm thử. Schema Spring Boot và migration TV1 có tên bảng và mô hình triển khai khác nhau. Khi dùng schema TV1 cho một runtime khác, áp migration vào DB phát triển riêng và chốt phương án nâng cấp cho dữ liệu cũ. Kiểm thử tải chuẩn, kết nối cổng/HR thật và các ca phục hồi tiến trình còn cần xác nhận. Phạm vi bài tập loại trừ tính lương, quản lý khách và tự cấp QR khi cả thiết bị người dùng và nhà máy cùng cô lập kéo dài.
+
+- [Đề Assignment M2](../../SA_CC_hk261_Assignment_M2.pdf) và [đề Assignment M1](../../SA_CC_hk261_Assignment_M1.pdf).
+- [Báo cáo Phase 1](../../Report_Phase1_KTPM%20%281%29.pdf) và [yêu cầu chi tiết TV1](../requirements.md).
+- [Audit dẫn đường của TV1](AUDIT-M2.md).
 
 ## Phụ lục. ADR-0008 — Ghi công cục bộ và đồng bộ phục hồi được
 
